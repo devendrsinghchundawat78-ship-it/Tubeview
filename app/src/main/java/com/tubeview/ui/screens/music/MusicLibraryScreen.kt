@@ -27,7 +27,7 @@ fun MusicLibraryScreen(onSongClick: (String) -> Unit) {
 
     Column(Modifier.fillMaxSize().padding(4.dp)) {
         TabRow(selectedTabIndex = tab, containerColor = Color(0xFF0F0F0F), contentColor = Color.White) {
-            Tab(selected = tab == 0, onClick = { tab = 0 }, text = { Text("Playlists") }, icon = { Icon(Icons.Default.QueueMusic, null, modifier = Modifier.size(16.dp)) })
+            Tab(selected = tab == 0, onClick = { tab = 0 }, text = { Text("Playlists") }, icon = { Icon(Icons.Default.MusicNote, null, modifier = Modifier.size(16.dp)) })
             Tab(selected = tab == 1, onClick = { tab = 1 }, text = { Text("Downloads") }, icon = { Icon(Icons.Default.Download, null, modifier = Modifier.size(16.dp)) })
             Tab(selected = tab == 2, onClick = { tab = 2 }, text = { Text("Fav") }, icon = { Icon(Icons.Default.Favorite, null, modifier = Modifier.size(16.dp)) })
         }
