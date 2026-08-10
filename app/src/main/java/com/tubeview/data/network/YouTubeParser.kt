@@ -18,7 +18,7 @@ object YouTubeParser {
                 ?.get("sectionListRenderer")?.jsonObject
                 ?.get("contents")?.jsonArray ?: json["contents"]?.jsonObject
                 ?.get("sectionListRenderer")?.jsonObject?.get("contents")?.jsonArray
-                ?: jsonArrayOf()
+                ?: buildJsonArray {}
 
             for (section in contents) {
                 val secObj = section.jsonObject

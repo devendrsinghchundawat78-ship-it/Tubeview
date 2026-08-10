@@ -8,32 +8,33 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.schabi.newpipe.extractor.NewPipe
 import org.schabi.newpipe.extractor.downloader.Downloader
+import org.schabi.newpipe.extractor.downloader.Request
+import org.schabi.newpipe.extractor.downloader.Response
 import org.schabi.newpipe.extractor.services.youtube.YoutubeJavaScriptPlayerManager
+import org.schabi.newpipe.extractor.stream.AudioStream
 import org.schabi.newpipe.extractor.stream.StreamInfo as NPStreamInfo
+import org.schabi.newpipe.extractor.stream.VideoStream
 import okhttp3.OkHttpClient
 import java.io.IOException
 
-/**
- * StreamResolver - ONLY responsible for resolving playable media formats.
- * Adapted from Echo's NewPipeExtractor + InnerTube player fallback chain.
- * No search/browse logic here.
- */
 object StreamResolver {
-
     private var initialized = false
-
     private fun ensureInit() {
         if (initialized) return
         NewPipe.init(object : Downloader() {
             private val client = OkHttpClient.Builder().build()
-            override fun get(url: String?, headers: MutableMap<String, MutableList<String>>?): String = throw IOException("Use download")
-            override fun post(url: String?, headers: MutableMap<String, MutableList<String>>?, data: ByteArray?): String = throw IOException("Use download")
-            override fun download(url: String?, headers: MutableMap<String, MutableList<String>>?): org.schabi.newpipe.extractor.downloader.Response {
-                val req = okhttp3.Request.Builder().url(url!!)
-                headers?.forEach { (k, v) -> v.forEach { req.addHeader(k, it) } }
-                val resp = client.newCall(req.build()).execute()
+            @Throws(IOException::class)
+            override fun execute(request: Request): Response {
+                val httpMethod = request.httpMethod()
+                val url = request.url()
+                val headers = request.headers()
+                val dataToSend = request.dataToSend()
+                val builder = okhttp3.Request.Builder().url(url).method(httpMethod, dataToSend?.let { okhttp3.RequestBody.create(null, it) })
+                headers.forEach { (k, v) -> v.forEach { builder.addHeader(k, it) } }
+                // localization header handled by NewPipe internally via Request, but we add default
+                val resp = client.newCall(builder.build()).execute()
                 val body = resp.body?.string() ?: ""
-                return org.schabi.newpipe.extractor.downloader.Response(resp.code, body, resp.headers.toMultimap(), "", "")
+                return Response(resp.code, body, resp.headers.toMultimap(), body, resp.request.url.toString())
             }
         })
         initialized = true
@@ -41,25 +42,39 @@ object StreamResolver {
 
     suspend fun resolve(videoId: String): Result<StreamInfo> = withContext(Dispatchers.IO) {
         ensureInit()
-
-        // 1) Primary: NewPipe extractor (most reliable for signature + throttling)
         try {
             val info = NPStreamInfo.getInfo(NewPipe.getService(0), "https://www.youtube.com/watch?v=$videoId")
             val formats = mutableListOf<VideoFormat>()
-            val allStreams = info.videoStreams + info.videoOnlyStreams + info.audioStreams
+            val allStreams = mutableListOf<org.schabi.newpipe.extractor.stream.Stream>()
+            allStreams.addAll(info.videoStreams)
+            allStreams.addAll(info.videoOnlyStreams)
+            allStreams.addAll(info.audioStreams)
             for (s in allStreams) {
                 val url = s.content ?: continue
-                val mime = s.getFormat()?.mimeType
-                val isAudio = s is org.schabi.newpipe.extractor.stream.AudioStream
+                val mime = s.format?.mimeType
+                val isAudio = s is AudioStream
+                val width = if (s is VideoStream) s.width else 0
+                val height = if (s is VideoStream) s.height else 0
+                val fps = if (s is VideoStream) s.fps else 0
+                val bitrate = when (s) {
+                    is AudioStream -> s.averageBitrate.takeIf { it > 0 } ?: s.bitrate
+                    is VideoStream -> s.bitrate
+                    else -> 0
+                }
+                val itag = when (s) {
+                    is AudioStream -> s.itagItem?.id ?: s.itag.takeIf { it > 0 } ?: 0
+                    is VideoStream -> s.itagItem?.id ?: s.itag.takeIf { it > 0 } ?: 0
+                    else -> s.id.toIntOrNull() ?: 0
+                }
                 formats.add(
                     FormatParser.parseNewPipeFormat(
-                        itag = s.itagItem?.id ?: 0,
+                        itag = itag,
                         url = url,
                         mimeType = mime,
-                        width = s.width,
-                        height = s.height,
-                        fps = s.fps,
-                        bitrate = (s.averageBitrate * 1000).toInt().takeIf { it > 0 } ?: s.bitrate.takeIf { it > 0 } ?: 0,
+                        width = width,
+                        height = height,
+                        fps = fps,
+                        bitrate = (bitrate * 1000).takeIf { it > 0 } ?: bitrate,
                         isAudioStream = isAudio
                     )
                 )
@@ -72,15 +87,11 @@ object StreamResolver {
                 }
                 val title = info.name ?: videoId
                 val author = info.uploaderName ?: "Unknown"
-                return@withContext Result.success(
-                    StreamInfo(videoId = videoId, title = title, author = author, formats = formats, hlsUrl = hls, dashUrl = dash, expiresInSeconds = 3600, isLive = info.streamType.toString().contains("LIVE"))
-                )
+                val isLive = info.streamType.toString().contains("LIVE")
+                return@withContext Result.success(StreamInfo(videoId = videoId, title = title, author = author, formats = formats, hlsUrl = hls, dashUrl = dash, expiresInSeconds = 3600, isLive = isLive))
             }
-        } catch (e: Exception) {
-            // fall through to Innertube
-        }
-
-        // 2) Fallback: Innertube player API (WEB + ANDROID)
+        } catch (_: Exception) {}
+        // Fallback Innertube
         val clients = listOf("WEB", "ANDROID")
         var lastErr: Exception? = null
         for (client in clients) {
@@ -97,11 +108,9 @@ object StreamResolver {
                 val author = playerJson["videoDetails"]?.jsonObject?.get("author")?.jsonPrimitive?.contentOrNull ?: "Unknown"
                 val hlsUrl = streamingData["hlsManifestUrl"]?.jsonPrimitive?.contentOrNull
                 val dashUrl = streamingData["dashManifestUrl"]?.jsonPrimitive?.contentOrNull
-
                 val formatsJson = mutableListOf<JsonObject>()
                 streamingData["formats"]?.jsonArray?.forEach { formatsJson.add(it.jsonObject) }
                 streamingData["adaptiveFormats"]?.jsonArray?.forEach { formatsJson.add(it.jsonObject) }
-
                 val formats = formatsJson.mapNotNull { obj ->
                     var url = obj["url"]?.jsonPrimitive?.contentOrNull
                     if (url == null) {
@@ -112,16 +121,12 @@ object StreamResolver {
                     try { url = YoutubeJavaScriptPlayerManager.getUrlWithThrottlingParameterDeobfuscated(videoId, url) } catch (_: Exception) {}
                     FormatParser.parseInnertubeFormat(obj, url)
                 }
-
                 val all = if (!hlsUrl.isNullOrBlank() && formats.none { it.isHls }) {
                     formats + VideoFormat(0, hlsUrl, "application/x-mpegURL", "m3u8", isVideo = true, isHls = true, qualityLabel = "Auto(HLS)")
                 } else formats
-
                 if (all.isEmpty()) continue
                 return@withContext Result.success(StreamInfo(videoId, title, author, all, hlsUrl, dashUrl, expires))
-            } catch (e: Exception) {
-                lastErr = e
-            }
+            } catch (e: Exception) { lastErr = e }
         }
         Result.failure(lastErr ?: Exception("Unable to resolve stream for $videoId"))
     }

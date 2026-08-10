@@ -33,7 +33,7 @@ class PlayerManager(private val context: Context) {
     }.build().apply {
         addListener(object : Player.Listener {
             override fun onPlayerError(error: PlaybackException) {
-                _error.value = error.errorMessage ?: error.message ?: "Playback error"
+                _error.value = error.message ?: "Playback error"
                 errorCallback?.invoke(error)
             }
             override fun onPlaybackStateChanged(state: Int) {

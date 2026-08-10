@@ -49,6 +49,7 @@ class MainActivity : ComponentActivity() {
                     IntroScreen(onFinish = { prefs.edit().putBoolean("intro_seen", true).apply(); showIntro = false })
                 } else {
                     val nav = rememberNavController()
+                val scope = rememberCoroutineScope()
                 var selectedTab by remember { mutableStateOf(0) }
                 val videoTabs = listOf("home", "explore", "search", "library", "settings")
                 val musicTabs = listOf("music_home", "search", "music_library", "settings")
@@ -103,7 +104,7 @@ class MainActivity : ComponentActivity() {
                     }) {
                         NavHost(navController = nav, startDestination = "home") {
                             composable("home") {
-                                HomeScreen(appMode = appMode, onModeChange = { newMode -> kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Main).launch { modeStore.setMode(newMode); selectedTab = 0; nav.navigate(if (newMode == AppMode.VIDEO) "home" else "music_home") { launchSingleTop = true } } }, onVideoClick = { id -> nav.navigate("player/$id") }, onSearchClick = { nav.navigate("search") })
+                                HomeScreen(appMode = appMode, onModeChange = { newMode -> scope.launch { modeStore.setMode(newMode); selectedTab = 0; nav.navigate(if (newMode == AppMode.VIDEO) "home" else "music_home") { launchSingleTop = true } } }, onVideoClick = { id -> nav.navigate("player/$id") }, onSearchClick = { nav.navigate("search") })
                             }
                             composable("music_home") {
                                 MusicHomeScreen(onSongClick = { id -> nav.navigate("music_player/$id") }, onSearchClick = { nav.navigate("search") })

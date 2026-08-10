@@ -1,5 +1,7 @@
 package com.tubeview.ui.screens
 
+import androidx.compose.material3.ExperimentalMaterial3Api
+
 import android.content.pm.ActivityInfo
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
@@ -32,6 +34,7 @@ import androidx.media3.ui.PlayerView
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PlayerScreen(
     videoId: String,
@@ -68,7 +71,7 @@ fun PlayerScreen(
             Column(Modifier.padding(16.dp)) {
                 Text("Quality", color = Color.White, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.height(12.dp))
-                uiState.streamInfo!!.availableQualities().forEach { q ->
+                for (q in uiState.streamInfo!!.availableQualities()) {
                     Row(
                         Modifier.fillMaxWidth().clickable { viewModel.selectQuality(q); showQualitySheet = false }.padding(vertical = 12.dp),
                         verticalAlignment = Alignment.CenterVertically
@@ -84,7 +87,7 @@ fun PlayerScreen(
                 Text("Playback speed", color = Color.White, style = MaterialTheme.typography.titleSmall)
                 Spacer(Modifier.height(8.dp))
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf(0.25f, 0.5f, 0.75f, 1f, 1.25f, 1.5f, 1.75f, 2f).forEach { s ->
+                    for (s in listOf(0.25f, 0.5f, 0.75f, 1f, 1.25f, 1.5f, 1.75f, 2f)) {
                         FilterChip(
                             selected = playbackSpeed == s,
                             onClick = { playbackSpeed = s; viewModel.playerManager.exoPlayer.setPlaybackSpeed(s) },
@@ -112,7 +115,7 @@ fun PlayerScreen(
                 if (videoOptions.isEmpty()) {
                     Text("No combined video file for this video.", color = Color(0xFFFF6B6B), fontSize = 12.sp, modifier = Modifier.padding(vertical = 6.dp))
                 } else {
-                    videoOptions.forEach { opt ->
+                    for (opt in videoOptions) {
                         Row(
                             Modifier.fillMaxWidth().clickable {
                                 scope.launch { downloadManager.enqueueDownload(uiState.streamInfo!!, opt.format); showDownloadSheet = false }
@@ -137,7 +140,7 @@ fun PlayerScreen(
                 if (audioOptions.isEmpty()) {
                     Text("No audio formats found", color = Color.Gray, fontSize = 12.sp)
                 } else {
-                    audioOptions.take(4).forEach { opt ->
+                    for (opt in audioOptions.take(4)) {
                         Row(
                             Modifier.fillMaxWidth().clickable {
                                 scope.launch { downloadManager.enqueueDownload(uiState.streamInfo!!, opt.format); showDownloadSheet = false }
