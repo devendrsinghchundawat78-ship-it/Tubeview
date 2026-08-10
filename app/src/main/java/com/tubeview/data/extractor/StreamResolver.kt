@@ -31,7 +31,6 @@ object StreamResolver {
                 val dataToSend = request.dataToSend()
                 val builder = okhttp3.Request.Builder().url(url).method(httpMethod, dataToSend?.let { okhttp3.RequestBody.create(null, it) })
                 headers.forEach { (k, v) -> v.forEach { builder.addHeader(k, it) } }
-                // localization header handled by NewPipe internally via Request, but we add default
                 val resp = client.newCall(builder.build()).execute()
                 val body = resp.body?.string() ?: ""
                 return Response(resp.code, body, resp.headers.toMultimap(), body, resp.request.url.toString())
@@ -50,21 +49,21 @@ object StreamResolver {
             allStreams.addAll(info.videoOnlyStreams)
             allStreams.addAll(info.audioStreams)
             for (s in allStreams) {
-                val url = s.content ?: continue
-                val mime = s.format?.mimeType
+                val url = s.getContent() ?: continue
+                val mime = s.getFormat()?.mimeType
                 val isAudio = s is AudioStream
-                val width = if (s is VideoStream) s.width else 0
-                val height = if (s is VideoStream) s.height else 0
-                val fps = if (s is VideoStream) s.fps else 0
+                val width = if (s is VideoStream) s.getWidth() else 0
+                val height = if (s is VideoStream) s.getHeight() else 0
+                val fps = if (s is VideoStream) s.getFps() else 0
                 val bitrate = when (s) {
-                    is AudioStream -> s.averageBitrate.takeIf { it > 0 } ?: s.bitrate
-                    is VideoStream -> s.bitrate
+                    is AudioStream -> s.getAverageBitrate().takeIf { it > 0 } ?: s.getBitrate()
+                    is VideoStream -> s.getBitrate()
                     else -> 0
                 }
                 val itag = when (s) {
-                    is AudioStream -> s.itagItem?.id ?: s.itag.takeIf { it > 0 } ?: 0
-                    is VideoStream -> s.itagItem?.id ?: s.itag.takeIf { it > 0 } ?: 0
-                    else -> s.id.toIntOrNull() ?: 0
+                    is AudioStream -> s.getItagItem()?.getId() ?: s.getItag().takeIf { it > 0 } ?: s.getId().toIntOrNull() ?: 0
+                    is VideoStream -> s.getItagItem()?.getId() ?: s.getItag().takeIf { it > 0 } ?: s.getId().toIntOrNull() ?: 0
+                    else -> s.getId().toIntOrNull() ?: 0
                 }
                 formats.add(
                     FormatParser.parseNewPipeFormat(
@@ -74,24 +73,23 @@ object StreamResolver {
                         width = width,
                         height = height,
                         fps = fps,
-                        bitrate = (bitrate * 1000).takeIf { it > 0 } ?: bitrate,
+                        bitrate = bitrate,
                         isAudioStream = isAudio
                     )
                 )
             }
-            val hls = info.hlsUrl
-            val dash = info.dashMpdUrl
+            val hls = info.getHlsUrl()
+            val dash = info.getDashMpdUrl()
             if (formats.isNotEmpty() || !hls.isNullOrBlank()) {
                 if (!hls.isNullOrBlank() && formats.none { it.isHls }) {
                     formats.add(VideoFormat(itag = 0, url = hls, mimeType = "application/x-mpegURL", container = "m3u8", qualityLabel = "Auto(HLS)", isVideo = true, isHls = true))
                 }
-                val title = info.name ?: videoId
-                val author = info.uploaderName ?: "Unknown"
-                val isLive = info.streamType.toString().contains("LIVE")
+                val title = info.getName() ?: videoId
+                val author = info.getUploaderName() ?: "Unknown"
+                val isLive = info.getStreamType().toString().contains("LIVE")
                 return@withContext Result.success(StreamInfo(videoId = videoId, title = title, author = author, formats = formats, hlsUrl = hls, dashUrl = dash, expiresInSeconds = 3600, isLive = isLive))
             }
         } catch (_: Exception) {}
-        // Fallback Innertube
         val clients = listOf("WEB", "ANDROID")
         var lastErr: Exception? = null
         for (client in clients) {
