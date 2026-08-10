@@ -56,13 +56,13 @@ object StreamResolver {
                 val height = if (s is VideoStream) s.getHeight() else 0
                 val fps = if (s is VideoStream) s.getFps() else 0
                 val bitrate = when (s) {
-                    is AudioStream -> s.getAverageBitrate().takeIf { it > 0 } ?: s.getBitrate()
+                    is AudioStream -> (if (s.getAverageBitrate() > 0) s.getAverageBitrate() else s.getBitrate())
                     is VideoStream -> s.getBitrate()
                     else -> 0
                 }
                 val itag = when (s) {
-                    is AudioStream -> s.getItagItem()?.getId() ?: s.getItag().takeIf { it > 0 } ?: s.getId().toIntOrNull() ?: 0
-                    is VideoStream -> s.getItagItem()?.getId() ?: s.getItag().takeIf { it > 0 } ?: s.getId().toIntOrNull() ?: 0
+                    is AudioStream -> s.getItagItem()?.getId() ?: (if (s.getItag() > 0) s.getItag() else s.getId().toIntOrNull() ?: 0)
+                    is VideoStream -> s.getItagItem()?.getId() ?: (if (s.getItag() > 0) s.getItag() else s.getId().toIntOrNull() ?: 0)
                     else -> s.getId().toIntOrNull() ?: 0
                 }
                 formats.add(

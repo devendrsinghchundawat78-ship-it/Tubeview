@@ -46,7 +46,7 @@ class VideoDownloadManager(private val context: Context) {
         try {
             val safeTitle = stream.title.replace(Regex("[\\\\/:*?\"<>|]"), "_").take(80)
             val ext = when {
-                format.isAudio && !format.isVideo || format.isAudio && !format.isVideo -> if (format.mimeType.contains("webm") || format.container == "webm") "webm" else "m4a"
+                format.isAudio && !format.isVideo -> if (format.mimeType.contains("webm") || format.container == "webm") "webm" else "m4a"
                 format.container != null -> format.container!!
                 format.mimeType.contains("webm") -> "webm"
                 else -> "mp4"
