@@ -180,7 +180,7 @@ fun PlayerScreen(
                     }
                 }
                 uiState.error != null && uiState.streamInfo == null -> Box(Modifier.fillMaxSize(), Alignment.Center) {
-                    Column(Modifier.padding(24.dp), Alignment.CenterHorizontally) {
+                    Column(Modifier.padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                         Icon(Icons.Default.ErrorOutline, null, tint = Color(0xFFFF6B6B), modifier = Modifier.size(48.dp))
                         Spacer(Modifier.height(12.dp))
                         Text(uiState.error!!, color = Color.White, fontSize = 14.sp)

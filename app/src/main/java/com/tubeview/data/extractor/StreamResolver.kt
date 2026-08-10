@@ -61,8 +61,8 @@ object StreamResolver {
                     else -> 0
                 }
                 val itag = when (s) {
-                    is AudioStream -> s.getItagItem()?.getId() ?: (if (s.getItag() > 0) s.getItag() else s.getId().toIntOrNull() ?: 0)
-                    is VideoStream -> s.getItagItem()?.getId() ?: (if (s.getItag() > 0) s.getItag() else s.getId().toIntOrNull() ?: 0)
+                    is AudioStream -> s.getItagItem()?.id ?: (if (s.getItag() > 0) s.getItag() else s.getId().toIntOrNull() ?: 0)
+                    is VideoStream -> s.getItagItem()?.id ?: (if (s.getItag() > 0) s.getItag() else s.getId().toIntOrNull() ?: 0)
                     else -> s.getId().toIntOrNull() ?: 0
                 }
                 formats.add(
