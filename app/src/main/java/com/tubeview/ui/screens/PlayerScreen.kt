@@ -119,7 +119,7 @@ fun PlayerScreen(
                             }.padding(vertical = 10.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Icon(Icons.Default.VideoFile, null, tint = Color.White, modifier = Modifier.size(20.dp))
+                            Icon(Icons.Default.Videocam, null, tint = Color.White, modifier = Modifier.size(20.dp))
                             Spacer(Modifier.width(12.dp))
                             Column(Modifier.weight(1f)) {
                                 Text(opt.label, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)

@@ -6,3 +6,5 @@ local.properties
 .idea
 .DS_Store
 home_preview.png
+*.ap_
+*.aab

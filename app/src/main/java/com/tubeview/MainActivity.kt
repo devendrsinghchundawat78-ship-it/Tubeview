@@ -81,7 +81,7 @@ class MainActivity : ComponentActivity() {
                                     } else {
                                         FloatingNavItem(selected = selectedTab == 0, icon = Icons.Default.Home, label = "Home", onClick = { selectedTab = 0; nav.navigate("music_home") { launchSingleTop = true } })
                                         FloatingNavItem(selected = selectedTab == 1, icon = Icons.Default.Search, label = "Search", onClick = { selectedTab = 1; nav.navigate("search") { launchSingleTop = true } })
-                                        FloatingNavItem(selected = selectedTab == 2, icon = Icons.Default.LibraryMusic, label = "Library", onClick = { selectedTab = 2; nav.navigate("music_library") { launchSingleTop = true } })
+                                        FloatingNavItem(selected = selectedTab == 2, icon = Icons.Default.QueueMusic, label = "Library", onClick = { selectedTab = 2; nav.navigate("music_library") { launchSingleTop = true } })
                                         FloatingNavItem(selected = selectedTab == 3, icon = Icons.Default.Settings, label = "Settings", onClick = { selectedTab = 3; nav.navigate("settings") { launchSingleTop = true } })
                                     }
                                 }
