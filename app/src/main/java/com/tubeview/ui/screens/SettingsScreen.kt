@@ -89,7 +89,7 @@ fun SettingsScreen() {
             Text("Choose Theme", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
             Surface(color = Color(0xFF212121), shape = RoundedCornerShape(16.dp)) {
                 Column(Modifier.padding(8.dp)) {
-                    AppTheme.values().forEach { theme ->
+                    for (theme in AppTheme.values()) {
                         Row(
                             Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable { scope.launch { themeStore.setTheme(theme) } }.padding(10.dp),
                             verticalAlignment = Alignment.CenterVertically
