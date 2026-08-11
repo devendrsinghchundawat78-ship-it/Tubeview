@@ -3,6 +3,7 @@ package com.tubeview.ui.screens
 import android.content.Intent
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.pager.VerticalPager
@@ -18,8 +19,8 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -27,7 +28,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.ui.PlayerView
-import coil3.compose.AsyncImage
 import com.tubeview.data.extractor.StreamResolver
 import com.tubeview.data.local.ShortsFeedCache
 import com.tubeview.model.StreamInfo
@@ -35,13 +35,12 @@ import com.tubeview.model.VideoItem
 import com.tubeview.player.PlayerManager
 
 /**
- * Full-screen YouTube-Shorts-style player:
- *  - Vertical pager — swipe up for next Short, down for previous
- *  - Active Short auto-plays; others pause
- *  - Right action rail: channel avatar + subscribe, like, dislike, comment, share, more
- *  - Bottom: title + "original sound" chip
- *  - Top: back button + mute toggle
- *  - Tap video toggles play/pause
+ * Full-screen Shorts player with an Instagram-Reels-style UI:
+ *  - vertical swipe (up = next, down = previous)
+ *  - right rail: gradient-ring avatar + follow, like ♥ (count), comment (count),
+ *    share, more — icons with counts, no labels
+ *  - bottom: username (bold), caption, animated "original sound" row
+ *  - tap video toggles play/pause, double-tap right/left not used (swipe nav)
  */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
@@ -54,7 +53,6 @@ fun ShortsPlayerScreen(
     var isLoading by remember { mutableStateOf(videos.isEmpty()) }
     var error by remember { mutableStateOf<String?>(null) }
 
-    // If cache is empty (e.g. process restart), fetch the Shorts feed again.
     LaunchedEffect(Unit) {
         if (videos.isEmpty()) {
             val res = com.tubeview.data.repository.YouTubeRepository().getShortsFeed()
@@ -86,7 +84,7 @@ fun ShortsPlayerScreen(
                 val pagerState = rememberPagerState(initialPage = startIndex) { videos.size }
 
                 VerticalPager(state = pagerState, modifier = Modifier.fillMaxSize()) { page ->
-                    ShortsPage(
+                    ReelsPage(
                         item = videos[page],
                         active = pagerState.settledPage == page,
                         onBack = onBack,
@@ -107,7 +105,7 @@ fun ShortsPlayerScreen(
 }
 
 @Composable
-private fun ShortsPage(
+private fun ReelsPage(
     item: VideoItem,
     active: Boolean,
     onBack: () -> Unit,
@@ -120,12 +118,11 @@ private fun ShortsPage(
     var isMuted by remember { mutableStateOf(false) }
     var isLiked by remember { mutableStateOf(false) }
     var isDisliked by remember { mutableStateOf(false) }
-    var isSubscribed by remember { mutableStateOf(false) }
+    var isFollowing by remember { mutableStateOf(false) }
     var isPlaying by remember { mutableStateOf(false) }
-    // Cosmetic stable like count (YouTube-style number under the heart)
     val likeCount = remember(item.videoId) { (item.videoId.hashCode().toLong() and 0xFFFF) % 45000 + 1000 }
+    val commentCount = remember(item.videoId) { (item.videoId.hashCode().toLong() and 0x7FFF) % 900 + 12 }
 
-    // Resolve stream once per Short
     LaunchedEffect(item.videoId) {
         streamInfo = null
         streamError = null
@@ -139,7 +136,6 @@ private fun ShortsPage(
         }
     }
 
-    // Auto-play only when this page is the active (settled) one
     LaunchedEffect(active) {
         if (active && streamInfo != null && streamError == null) {
             pm.resume()
@@ -167,7 +163,7 @@ private fun ShortsPage(
                 }
             }
     ) {
-        // ---- Video surface ----
+        // ---- video ----
         if (streamInfo != null) {
             AndroidView(
                 factory = { ctx ->
@@ -196,7 +192,6 @@ private fun ShortsPage(
             }
         }
 
-        // Play/pause indicator while paused
         if (streamInfo != null && !isPlaying) {
             Icon(
                 Icons.Default.PlayArrow,
@@ -206,7 +201,7 @@ private fun ShortsPage(
             )
         }
 
-        // ---- Top bar: back + mute ----
+        // ---- top bar: back + mute ----
         Row(
             Modifier.align(Alignment.TopStart).fillMaxWidth().statusBarsPadding().padding(8.dp),
             verticalAlignment = Alignment.CenterVertically
@@ -227,100 +222,120 @@ private fun ShortsPage(
             }
         }
 
-        // ---- Right action rail (YouTube Shorts style) ----
+        // ---- right rail — Instagram Reels style (icons + counts, no labels) ----
         Column(
-            Modifier.align(Alignment.CenterEnd).padding(end = 8.dp).navigationBarsPadding().padding(bottom = 16.dp),
+            Modifier.align(Alignment.CenterEnd).padding(end = 10.dp).navigationBarsPadding().padding(bottom = 20.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+            verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            // Channel avatar + subscribe
+            // Profile: gradient ring + follow
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Box(
-                    Modifier.size(38.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary),
+                    Modifier
+                        .size(42.dp)
+                        .clip(CircleShape)
+                        .background(
+                            Brush.linearGradient(
+                                listOf(Color(0xFFF58529), Color(0xFFFF0000), Color(0xFF833AB4))
+                            )
+                        )
+                        .padding(2.dp)
+                        .clip(CircleShape)
+                        .background(Color.Black)
+                        .padding(2.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.primary),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(item.channelName.firstOrNull()?.uppercase() ?: "T", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp)
                 }
-                Spacer(Modifier.height(6.dp))
+                Spacer(Modifier.height(4.dp))
+                // Follow button (red +, becomes check when following)
                 Box(
                     Modifier
-                        .size(22.dp)
+                        .size(20.dp)
                         .clip(CircleShape)
-                        .background(if (isSubscribed) MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.primary)
-                        .clickable { isSubscribed = !isSubscribed },
+                        .background(if (isFollowing) Color.Transparent else Color(0xFFFF0000))
+                        .border(1.dp, if (isFollowing) Color.White.copy(alpha = 0.8f) else Color.Transparent, CircleShape)
+                        .clickable { isFollowing = !isFollowing },
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
-                        if (isSubscribed) Icons.Default.Check else Icons.Default.Add,
-                        contentDescription = "Subscribe",
+                        if (isFollowing) Icons.Default.Check else Icons.Default.Add,
+                        contentDescription = "Follow",
                         tint = Color.White,
-                        modifier = Modifier.size(15.dp)
+                        modifier = Modifier.size(14.dp)
                     )
                 }
             }
 
-            RailAction(icon = if (isLiked) Icons.Default.ThumbUp else Icons.Outlined.ThumbUp, label = formatLike(if (isLiked) likeCount + 1 else likeCount), tint = if (isLiked) Color(0xFFFF0000) else Color.White) {
+            ReelIcon(icon = if (isLiked) Icons.Default.Favorite else Icons.Default.FavoriteBorder, count = formatCount(if (isLiked) likeCount + 1 else likeCount), tint = if (isLiked) Color(0xFFFF0000) else Color.White) {
                 isLiked = !isLiked
                 if (isLiked) isDisliked = false
             }
-            RailAction(icon = if (isDisliked) Icons.Default.ThumbDown else Icons.Outlined.ThumbDown, label = "Dislike", tint = if (isDisliked) Color(0xFFFF0000) else Color.White) {
-                isDisliked = !isDisliked
-                if (isDisliked) isLiked = false
-            }
-            RailAction(icon = Icons.Default.ChatBubbleOutline, label = item.viewCountText ?: "Comment", tint = Color.White) {
-                // Comments not implemented — share instead
-                onShare(item)
-            }
-            RailAction(icon = Icons.Default.Share, label = "Share", tint = Color.White) { onShare(item) }
-            RailAction(icon = Icons.Default.MoreVert, label = "More", tint = Color.White) { onShare(item) }
+            ReelIcon(icon = Icons.Default.ChatBubbleOutline, count = formatCount(commentCount), tint = Color.White) { onShare(item) }
+            ReelIcon(icon = Icons.Default.Share, count = "Share", tint = Color.White) { onShare(item) }
+            ReelIcon(icon = Icons.Default.MoreVert, count = "", tint = Color.White) { onShare(item) }
         }
 
-        // ---- Bottom info: title + original sound ----
+        // ---- bottom: username + caption + audio (Reels style) ----
         Column(
-            Modifier.align(Alignment.BottomStart).fillMaxWidth().navigationBarsPadding().padding(12.dp).padding(end = 56.dp),
+            Modifier.align(Alignment.BottomStart).fillMaxWidth().navigationBarsPadding().padding(start = 14.dp, end = 76.dp, bottom = 18.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Text(
-                item.title,
+                item.channelName,
                 color = Color.White,
                 fontSize = 15.sp,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 3,
-                overflow = TextOverflow.Ellipsis
-            )
-            Text(
-                item.channelName,
-                color = Color.White.copy(alpha = 0.8f),
-                fontSize = 13.sp,
+                fontWeight = FontWeight.Bold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
-            Surface(color = Color.White.copy(alpha = 0.12f), shape = RoundedCornerShape(20.dp)) {
-                Row(Modifier.padding(horizontal = 10.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Default.MusicNote, contentDescription = null, tint = Color.White, modifier = Modifier.size(14.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text("original sound", color = Color.White, fontSize = 12.sp)
-                }
+            Text(
+                item.title,
+                color = Color.White,
+                fontSize = 14.sp,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    Icons.Default.MusicNote,
+                    contentDescription = null,
+                    tint = Color.White,
+                    modifier = Modifier.size(15.dp)
+                )
+                Spacer(Modifier.width(6.dp))
+                Text(
+                    "original sound · ${item.channelName}",
+                    color = Color.White,
+                    fontSize = 13.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
             }
         }
     }
 }
 
 @Composable
-private fun RailAction(
+private fun ReelIcon(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
-    label: String,
+    count: String,
     tint: Color,
     onClick: () -> Unit
 ) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.clip(RoundedCornerShape(12.dp)).clickable(onClick = onClick).padding(6.dp)) {
-        Icon(icon, contentDescription = label, tint = tint, modifier = Modifier.size(28.dp))
-        Spacer(Modifier.height(4.dp))
-        Text(label, color = Color.White, fontSize = 11.sp, maxLines = 1)
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = Modifier.clip(RoundedCornerShape(12.dp)).clickable(onClick = onClick).padding(4.dp)
+    ) {
+        Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(28.dp))
+        Spacer(Modifier.height(2.dp))
+        Text(count, color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
     }
 }
 
-private fun formatLike(count: Long): String {
+private fun formatCount(count: Long): String {
     return when {
         count >= 1_000_000 -> "${String.format("%.1f", count / 1_000_000.0)}M"
         count >= 1_000 -> "${String.format("%.1f", count / 1_000.0)}K"

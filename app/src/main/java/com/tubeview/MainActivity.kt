@@ -22,6 +22,7 @@ import androidx.compose.ui.unit.dp
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.tubeview.data.auth.SessionManager
@@ -31,9 +32,11 @@ import com.tubeview.data.local.AppModeStore
 import com.tubeview.data.local.ThemeStore
 import com.tubeview.data.ota.UpdateManager
 import com.tubeview.data.ota.UpdateInfo
+import com.tubeview.player.GlobalPlayer
 import com.tubeview.ui.components.ForceUpdateOverlay
 import com.tubeview.ui.components.GlassBottomBar
 import com.tubeview.ui.components.GlassNavItem
+import com.tubeview.ui.components.MiniPlayerOverlay
 import com.tubeview.ui.components.UpdateState
 import com.tubeview.ui.screens.*
 import com.tubeview.ui.screens.music.MusicHomeScreen
@@ -41,6 +44,21 @@ import com.tubeview.ui.screens.music.MusicLibraryScreen
 import com.tubeview.ui.screens.music.MusicPlayerScreen
 
 class MainActivity : ComponentActivity() {
+
+    // System Picture-in-Picture: when the user leaves the app (Home button) while
+    // a video is playing, TubeView keeps playing in a floating PIP window.
+    override fun onUserLeaveHint() {
+        super.onUserLeaveHint()
+        if (GlobalPlayer.isActive) {
+            try {
+                val params = android.app.PictureInPictureParams.Builder()
+                    .setAspectRatio(android.util.Rational(16, 9))
+                    .build()
+                enterPictureInPictureMode(params)
+            } catch (_: Exception) {}
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
@@ -210,6 +228,24 @@ class MainActivity : ComponentActivity() {
                                 val vid = backStack.arguments?.getString("videoId") ?: return@composable
                                 MusicPlayerScreen(videoId = vid, onBack = { nav.popBackStack() })
                             }
+                        }
+
+                        // ---- Mini player: shows above the bottom bar when a video keeps
+                        // playing after leaving the player (YouTube style) ----
+                        val backStackEntry by nav.currentBackStackEntryAsState()
+                        val currentRoute = backStackEntry?.destination?.route
+                        val playerRoutes = setOf("player/{videoId}", "shorts_player/{videoId}", "music_player/{videoId}")
+                        val miniItem = GlobalPlayer.currentItem
+                        if (miniItem != null && currentRoute !in playerRoutes) {
+                            MiniPlayerOverlay(
+                                item = miniItem,
+                                onRestore = {
+                                    chromeVisible = true
+                                    nav.navigate("player/${miniItem.videoId}") { launchSingleTop = true }
+                                },
+                                onClose = { GlobalPlayer.stop() },
+                                modifier = Modifier.align(Alignment.BottomCenter)
+                            )
                         }
                     }
                 }

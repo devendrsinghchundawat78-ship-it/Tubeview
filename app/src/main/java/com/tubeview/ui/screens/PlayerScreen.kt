@@ -1,13 +1,14 @@
 package com.tubeview.ui.screens
 
-import androidx.compose.material3.ExperimentalMaterial3Api
-
 import android.content.pm.ActivityInfo
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -23,6 +24,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -31,6 +33,9 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.media3.ui.PlayerView
+import com.tubeview.data.repository.YouTubeRepository
+import com.tubeview.model.VideoItem
+import com.tubeview.ui.components.SearchVideoCard
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -57,6 +62,37 @@ fun PlayerScreen(
     val store = remember { com.tubeview.data.local.LibraryStore(context) }
     val scope = rememberCoroutineScope()
 
+    // ---- Overlay controls visibility (YouTube auto-hide) ----
+    var controlsVisible by remember { mutableStateOf(true) }
+    var isDraggingSlider by remember { mutableStateOf(false) }
+
+    val pm = viewModel.playerManager
+    val isPlaying by pm.isPlaying.collectAsState()
+    val pos by pm.currentPosition.collectAsState()
+    val dur by pm.duration.collectAsState()
+    val isBuffering by pm.isBuffering.collectAsState()
+    var sliderPos by remember { mutableStateOf(0f) }
+    LaunchedEffect(pos, dur) { if (!isDraggingSlider && dur > 0) sliderPos = pos.toFloat() / dur }
+
+    // Auto-hide controls after 3s while playing (YouTube behavior)
+    LaunchedEffect(isPlaying, controlsVisible, isDraggingSlider) {
+        if (isPlaying && controlsVisible && !isDraggingSlider) {
+            delay(3000)
+            controlsVisible = false
+        }
+    }
+
+    // ---- Related / suggested videos (below the player, YouTube style) ----
+    val repo = remember { YouTubeRepository() }
+    var related by remember { mutableStateOf<List<VideoItem>?>(null) }
+    var relatedError by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(videoId) {
+        related = null; relatedError = null
+        val res = repo.related(videoId)
+        res.onSuccess { related = it }
+            .onFailure { relatedError = it.message }
+    }
+
     BackHandler(enabled = isFullscreen) {
         isFullscreen = false
         activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
@@ -65,7 +101,7 @@ fun PlayerScreen(
         activity?.requestedOrientation = if (isFullscreen) ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE else ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
         onDispose {}
     }
-    DisposableEffect(Unit) { onDispose { viewModel.release() } }
+    // NOTE: no release on dispose — playback continues in mini player / PIP
 
     // Quality bottom sheet
     if (showQualitySheet && uiState.streamInfo != null) {
@@ -92,7 +128,7 @@ fun PlayerScreen(
                     for (s in listOf(0.25f, 0.5f, 0.75f, 1f, 1.25f, 1.5f, 1.75f, 2f)) {
                         FilterChip(
                             selected = playbackSpeed == s,
-                            onClick = { playbackSpeed = s; viewModel.playerManager.exoPlayer.setPlaybackSpeed(s) },
+                            onClick = { playbackSpeed = s; pm.exoPlayer.setPlaybackSpeed(s) },
                             label = { Text(if (s == 1f) "Normal" else "${s}x") },
                             colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Color.White, selectedLabelColor = Color.Black, containerColor = MaterialTheme.colorScheme.surfaceVariant, labelColor = Color.White)
                         )
@@ -103,7 +139,7 @@ fun PlayerScreen(
         }
     }
 
-    // Download quality chooser - multi-quality (video with audio + audio only)
+    // Download quality chooser
     if (showDownloadSheet && uiState.streamInfo != null) {
         val videoOptions = remember(uiState.streamInfo) { downloadManager.getVideoOptions(uiState.streamInfo!!) }
         val audioOptions = remember(uiState.streamInfo) { downloadManager.getAudioOptions(uiState.streamInfo!!) }
@@ -166,9 +202,10 @@ fun PlayerScreen(
     }
 
     Column(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-        // Video player area - YouTube style black
+        // ================= VIDEO AREA (fixed) =================
         Box(
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier
+                .fillMaxWidth()
                 .let { if (isFullscreen) it.fillMaxSize() else it.aspectRatio(16f / 9f) }
                 .background(Color.Black)
         ) {
@@ -192,45 +229,108 @@ fun PlayerScreen(
                     }
                 }
                 else -> {
-                    AndroidView(factory = { ctx ->
-                        PlayerView(ctx).apply {
-                            player = viewModel.playerManager.exoPlayer
-                            useController = true
-                            controllerShowTimeoutMs = 3500
-                            setShowBuffering(PlayerView.SHOW_BUFFERING_WHEN_PLAYING)
-                        }
-                    }, modifier = Modifier.fillMaxSize())
-                    // Top overlay - YouTube style
-                    Row(
-                        Modifier.align(Alignment.TopStart).fillMaxWidth()
-                            .background(Color.Black.copy(alpha = 0.35f)).padding(horizontal = 4.dp, vertical = 2.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        IconButton(onClick = { if (isFullscreen) isFullscreen = false else onBack() }) {
-                            Icon(Icons.Default.ArrowBack, null, tint = Color.White)
-                        }
-                        Spacer(Modifier.weight(1f))
-                        IconButton(onClick = { /* cast placeholder */ }) { Icon(Icons.Default.Cast, null, tint = Color.White, modifier = Modifier.size(22.dp)) }
-                        IconButton(onClick = { showQualitySheet = true }) { Icon(Icons.Default.MoreVert, null, tint = Color.White) }
-                        IconButton(onClick = { isFullscreen = !isFullscreen }) {
-                            Icon(if (isFullscreen) Icons.Default.FullscreenExit else Icons.Default.Fullscreen, null, tint = Color.White)
+                    // Bare video surface — no Media3 controller, we draw our own controls
+                    AndroidView(
+                        factory = { ctx ->
+                            PlayerView(ctx).apply {
+                                player = pm.exoPlayer
+                                useController = false
+                            }
+                        },
+                        modifier = Modifier.fillMaxSize()
+                    )
+
+                    // ---- tap layer: toggle controls + double-tap seek (YouTube style) ----
+                    Box(
+                        Modifier
+                            .fillMaxSize()
+                            .pointerInput(Unit) {
+                                detectTapGestures(
+                                    onTap = { controlsVisible = !controlsVisible },
+                                    onDoubleTap = { offset ->
+                                        if (offset.x < size.width / 3f) pm.seekBack(10000)
+                                        else if (offset.x > size.width * 2f / 3f) pm.seekForward(10000)
+                                        controlsVisible = true
+                                    }
+                                )
+                            }
+                    )
+
+                    // buffering indicator
+                    if (isBuffering && controlsVisible) {
+                        CircularProgressIndicator(Modifier.align(Alignment.Center).size(44.dp), color = Color.White, strokeWidth = 3.dp)
+                    }
+
+                    // big play/pause center (only when paused)
+                    if (!isPlaying && uiState.streamInfo != null) {
+                        Box(
+                            Modifier
+                                .align(Alignment.Center)
+                                .size(64.dp)
+                                .clip(CircleShape)
+                                .background(Color.Black.copy(alpha = 0.45f))
+                                .clickable { if (isPlaying) pm.pause() else pm.resume() },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(Icons.Default.PlayArrow, null, tint = Color.White, modifier = Modifier.size(44.dp))
                         }
                     }
-                    if (uiState.isBuffering) CircularProgressIndicator(Modifier.align(Alignment.Center).size(44.dp), color = Color.White, strokeWidth = 3.dp)
-                    // Double-tap seek hint overlay (visual only)
-                    if (!isFullscreen) {
-                        Row(Modifier.align(Alignment.Center).fillMaxWidth().padding(horizontal = 40.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Box(Modifier.clip(CircleShape).background(Color.Black.copy(0.5f)).clickable { viewModel.playerManager.seekBack() }.padding(12.dp)) {
-                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                    Icon(Icons.Default.Replay10, null, tint = Color.White, modifier = Modifier.size(28.dp))
-                                    Text("10s", color = Color.White, fontSize = 10.sp)
-                                }
+
+                    // ============ OVERLAY CONTROLS (auto-hide) ============
+                    if (controlsVisible) {
+                        // top row: back + title + quality + fullscreen
+                        Row(
+                            Modifier
+                                .align(Alignment.TopStart)
+                                .fillMaxWidth()
+                                .statusBarsPadding()
+                                .background(BrushVert(isFullscreen))
+                                .padding(horizontal = 4.dp, vertical = 2.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            IconButton(onClick = { if (isFullscreen) isFullscreen = false else onBack() }) {
+                                Icon(Icons.Default.ArrowBack, null, tint = Color.White)
                             }
-                            Box(Modifier.clip(CircleShape).background(Color.Black.copy(0.5f)).clickable { viewModel.playerManager.seekForward() }.padding(12.dp)) {
-                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                    Icon(Icons.Default.Forward10, null, tint = Color.White, modifier = Modifier.size(28.dp))
-                                    Text("10s", color = Color.White, fontSize = 10.sp)
-                                }
+                            Text(
+                                uiState.streamInfo?.title ?: "",
+                                color = Color.White,
+                                fontSize = 13.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f)
+                            )
+                            IconButton(onClick = { showQualitySheet = true }) { Icon(Icons.Default.Settings, null, tint = Color.White, modifier = Modifier.size(22.dp)) }
+                            IconButton(onClick = { isFullscreen = !isFullscreen }) {
+                                Icon(if (isFullscreen) Icons.Default.FullscreenExit else Icons.Default.Fullscreen, null, tint = Color.White)
+                            }
+                        }
+
+                        // bottom row: slider + time + seek buttons (on the video)
+                        Column(
+                            Modifier
+                                .align(Alignment.BottomStart)
+                                .fillMaxWidth()
+                                .navigationBarsPadding()
+                                .background(BrushVert(isFullscreen).let { it })
+                                .padding(horizontal = 8.dp, vertical = 6.dp)
+                        ) {
+                            Slider(
+                                value = sliderPos,
+                                onValueChange = { isDraggingSlider = true; sliderPos = it },
+                                onValueChangeFinished = { pm.seekTo((sliderPos * dur).toLong()); isDraggingSlider = false },
+                                colors = SliderDefaults.colors(activeTrackColor = Color(0xFFFF0000), inactiveTrackColor = Color.White.copy(alpha = 0.4f), thumbColor = Color.White),
+                                modifier = Modifier.fillMaxWidth().height(24.dp)
+                            )
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    formatMs(if (isDraggingSlider) (sliderPos * dur).toLong() else pos),
+                                    color = Color.White, fontSize = 12.sp
+                                )
+                                Spacer(Modifier.width(4.dp))
+                                Text("/ ${formatMs(dur)}", color = Color.White.copy(alpha = 0.7f), fontSize = 12.sp)
+                                Spacer(Modifier.weight(1f))
+                                IconButton(onClick = { pm.seekBack(10000) }, modifier = Modifier.size(34.dp)) { Icon(Icons.Default.Replay10, null, tint = Color.White, modifier = Modifier.size(22.dp)) }
+                                IconButton(onClick = { pm.seekForward(10000) }, modifier = Modifier.size(34.dp)) { Icon(Icons.Default.Forward10, null, tint = Color.White, modifier = Modifier.size(22.dp)) }
                             }
                         }
                     }
@@ -238,192 +338,153 @@ fun PlayerScreen(
             }
         }
 
-        if (!isFullscreen) {
-            val pm = viewModel.playerManager
-            val isPlaying by pm.isPlaying.collectAsState()
-            val pos by pm.currentPosition.collectAsState()
-            val dur by pm.duration.collectAsState()
-
-            // Keep position polling smooth - ExoPlayer events already update, this ensures Slider moves
-            var sliderPos by remember { mutableStateOf(0f) }
-            var isDragging by remember { mutableStateOf(false) }
-            LaunchedEffect(pos, dur) { if (!isDragging && dur > 0) sliderPos = pos.toFloat() / dur }
-
-            Column(
-                Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState())
-                    .background(MaterialTheme.colorScheme.background)
+        // ================= BELOW VIDEO (scrollable) =================
+        if (!isFullscreen && uiState.streamInfo != null) {
+            LazyColumn(
+                Modifier.fillMaxWidth().weight(1f).background(MaterialTheme.colorScheme.background)
             ) {
-                // Title + views + date - YouTube style
-                Column(Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
-                    Text(uiState.streamInfo?.title ?: "Loading...", color = Color.White, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, maxLines = if (descExpanded) 10 else 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.clickable { descExpanded = !descExpanded })
-                    Spacer(Modifier.height(4.dp))
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            "${uiState.streamInfo?.formats?.size ?: 0} formats • ${if (uiState.streamInfo?.isLive == true) "LIVE" else "VOD"} • Auto quality",
-                            color = Color.Gray, fontSize = 12.sp
-                        )
-                        Spacer(Modifier.width(6.dp))
-                        Surface(color = MaterialTheme.colorScheme.surfaceVariant, shape = RoundedCornerShape(4.dp)) { Text(uiState.selectedQuality, color = Color.White, fontSize = 11.sp, modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)) }
-                    }
-                }
-
-                // YouTube transport bar - custom Slider with red progress
-                Column(Modifier.padding(horizontal = 12.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        IconButton(onClick = { pm.seekBack() }, modifier = Modifier.size(36.dp)) { Icon(Icons.Default.Replay10, null, tint = Color.White, modifier = Modifier.size(24.dp)) }
-                        IconButton(
-                            onClick = { if (isPlaying) pm.pause() else pm.resume() },
-                            modifier = Modifier.size(42.dp).clip(CircleShape).background(Color.White)
-                        ) { Icon(if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow, null, tint = Color.Black, modifier = Modifier.size(28.dp)) }
-                        IconButton(onClick = { pm.seekForward() }, modifier = Modifier.size(36.dp)) { Icon(Icons.Default.Forward10, null, tint = Color.White, modifier = Modifier.size(24.dp)) }
-                        Spacer(Modifier.width(4.dp))
-                        Text(formatMs(if (isDragging) (sliderPos * dur).toLong() else pos), color = Color.White, fontSize = 12.sp)
-                        Slider(
-                            value = sliderPos,
-                            onValueChange = { isDragging = true; sliderPos = it },
-                            onValueChangeFinished = { pm.seekTo((sliderPos * dur).toLong()); isDragging = false },
-                            modifier = Modifier.weight(1f),
-                            colors = SliderDefaults.colors(activeTrackColor = MaterialTheme.colorScheme.primary, inactiveTrackColor = Color(0xFF555555), thumbColor = MaterialTheme.colorScheme.primary)
-                        )
-                        Text(formatMs(dur), color = Color.White, fontSize = 12.sp)
-                    }
-                }
-
-                Divider(color = Color(0xFF222222), thickness = 1.dp, modifier = Modifier.padding(vertical = 8.dp))
-
-                // Channel row - YouTube style
-                Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(36.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) {
-                        Text((uiState.streamInfo?.author?.firstOrNull()?.toString() ?: "T").uppercase(), color = Color.White, fontWeight = FontWeight.Bold)
-                    }
-                    Spacer(Modifier.width(10.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text(uiState.streamInfo?.author ?: "Unknown channel", color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, maxLines = 1)
-                        Text("1.2M subscribers", color = Color.Gray, fontSize = 12.sp)
-                    }
-                    Button(
-                        onClick = { isSubscribed = !isSubscribed },
-                        colors = ButtonDefaults.buttonColors(containerColor = if (isSubscribed) MaterialTheme.colorScheme.surfaceVariant else Color.White, contentColor = if (isSubscribed) Color.White else Color.Black),
-                        shape = RoundedCornerShape(20.dp),
-                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp)
-                    ) { Text(if (isSubscribed) "Subscribed" else "Subscribe", fontWeight = FontWeight.Bold, fontSize = 13.sp) }
-                    IconButton(onClick = { }) { Icon(Icons.Default.NotificationsNone, null, tint = Color.White, modifier = Modifier.size(22.dp)) }
-                }
-
-                // Action bar - like YouTube
-                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    ActionChip(icon = if (isLiked) Icons.Filled.ThumbUp else Icons.Outlined.ThumbUp, label = "12K", selected = isLiked, onClick = { isLiked = !isLiked; if (isLiked) isDisliked = false })
-                    ActionChip(icon = if (isDisliked) Icons.Filled.ThumbDown else Icons.Outlined.ThumbDown, label = "", selected = isDisliked, onClick = { isDisliked = !isDisliked; if (isDisliked) isLiked = false })
-                    ActionChip(icon = Icons.Default.Share, label = "Share", onClick = {
-                        try {
-                            val share = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
-                                type = "text/plain"
-                                putExtra(android.content.Intent.EXTRA_SUBJECT, uiState.streamInfo?.title ?: "Check this video")
-                                putExtra(android.content.Intent.EXTRA_TEXT, "https://youtube.com/watch?v=$videoId — ${uiState.streamInfo?.title ?: ""}")
-                            }
-                            context.startActivity(android.content.Intent.createChooser(share, "Share video"))
-                        } catch (_: Exception) {}
-                    })
-                    ActionChip(icon = Icons.Default.Download, label = "Download", onClick = { if (uiState.streamInfo != null) showDownloadSheet = true })
-                    ActionChip(icon = if (isSaved) Icons.Filled.Bookmark else Icons.Default.BookmarkBorder, label = if (isSaved) "Saved" else "Save", selected = isSaved, onClick = {
-                        val s = uiState.streamInfo ?: return@ActionChip
-                        isSaved = !isSaved
-                        scope.launch {
-                            try {
-                                val item = com.tubeview.model.VideoItem(
-                                    videoId = s.videoId,
-                                    title = s.title,
-                                    channelName = s.author,
-                                    thumbnailUrl = "https://img.youtube.com/vi/${s.videoId}/hqdefault.jpg"
-                                )
-                                store.toggleFavorite(item)
-                            } catch (_: Exception) {}
+                // Title + views
+                item {
+                    Column(Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
+                        Text(uiState.streamInfo?.title ?: "Loading...", color = Color.White, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, maxLines = if (descExpanded) 10 else 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.clickable { descExpanded = !descExpanded })
+                        Spacer(Modifier.height(4.dp))
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                "${uiState.streamInfo?.formats?.size ?: 0} formats • ${if (uiState.streamInfo?.isLive == true) "LIVE" else "VOD"} • ${uiState.selectedQuality}",
+                                color = Color.Gray, fontSize = 12.sp
+                            )
                         }
-                    })
-                    ActionChip(icon = Icons.Default.MoreHoriz, label = "", onClick = { showQualitySheet = true })
+                    }
+                    Divider(color = MaterialTheme.colorScheme.surfaceVariant, thickness = 1.dp, modifier = Modifier.padding(vertical = 8.dp))
                 }
 
-                // Description box - YouTube style
-                Surface(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp).clip(RoundedCornerShape(12.dp)).clickable { descExpanded = !descExpanded },
-                    color = MaterialTheme.colorScheme.surface
-                ) {
+                // Channel row
+                item {
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.size(36.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary), contentAlignment = Alignment.Center) {
+                            Text((uiState.streamInfo?.author?.firstOrNull()?.toString() ?: "T").uppercase(), color = Color.White, fontWeight = FontWeight.Bold)
+                        }
+                        Spacer(Modifier.width(10.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(uiState.streamInfo?.author ?: "Unknown channel", color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, maxLines = 1)
+                            Text("Subscribe", color = Color.Gray, fontSize = 12.sp)
+                        }
+                        Button(
+                            onClick = { isSubscribed = !isSubscribed },
+                            colors = ButtonDefaults.buttonColors(containerColor = if (isSubscribed) MaterialTheme.colorScheme.surfaceVariant else Color.White, contentColor = if (isSubscribed) Color.White else Color.Black),
+                            shape = RoundedCornerShape(20.dp),
+                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp)
+                        ) { Text(if (isSubscribed) "Subscribed" else "Subscribe", fontWeight = FontWeight.Bold, fontSize = 13.sp) }
+                        IconButton(onClick = { }) { Icon(Icons.Default.NotificationsNone, null, tint = Color.White, modifier = Modifier.size(22.dp)) }
+                    }
+                }
+
+                // Action bar
+                item {
+                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        ActionChip(icon = if (isLiked) Icons.Filled.ThumbUp else Icons.Outlined.ThumbUp, label = "12K", selected = isLiked, onClick = { isLiked = !isLiked; if (isLiked) isDisliked = false })
+                        ActionChip(icon = if (isDisliked) Icons.Filled.ThumbDown else Icons.Outlined.ThumbDown, label = "", selected = isDisliked, onClick = { isDisliked = !isDisliked; if (isDisliked) isLiked = false })
+                        ActionChip(icon = Icons.Default.Share, label = "Share", onClick = {
+                            try {
+                                val share = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                                    type = "text/plain"
+                                    putExtra(android.content.Intent.EXTRA_SUBJECT, uiState.streamInfo?.title ?: "Check this video")
+                                    putExtra(android.content.Intent.EXTRA_TEXT, "https://youtube.com/watch?v=${uiState.streamInfo?.videoId ?: videoId} — ${uiState.streamInfo?.title ?: ""}")
+                                }
+                                context.startActivity(android.content.Intent.createChooser(share, "Share video"))
+                            } catch (_: Exception) {}
+                        })
+                        ActionChip(icon = Icons.Default.Download, label = "Download", onClick = { if (uiState.streamInfo != null) showDownloadSheet = true })
+                        ActionChip(icon = if (isSaved) Icons.Filled.Bookmark else Icons.Default.BookmarkBorder, label = if (isSaved) "Saved" else "Save", selected = isSaved, onClick = {
+                            val s = uiState.streamInfo ?: return@ActionChip
+                            isSaved = !isSaved
+                            scope.launch {
+                                try {
+                                    val item = com.tubeview.model.VideoItem(
+                                        videoId = s.videoId,
+                                        title = s.title,
+                                        channelName = s.author,
+                                        thumbnailUrl = "https://img.youtube.com/vi/${s.videoId}/hqdefault.jpg"
+                                    )
+                                    store.toggleFavorite(item)
+                                } catch (_: Exception) {}
+                            }
+                        })
+                        ActionChip(icon = Icons.Default.MoreHoriz, label = "", onClick = { showQualitySheet = true })
+                    }
+                }
+
+                // Description box
+                item {
+                    Surface(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp).clip(RoundedCornerShape(12.dp)).clickable { descExpanded = !descExpanded },
+                        color = MaterialTheme.colorScheme.surface
+                    ) {
+                        Column(Modifier.padding(12.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text("Description", color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                                Spacer(Modifier.weight(1f))
+                                Icon(if (descExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore, null, tint = Color.White, modifier = Modifier.size(20.dp))
+                            }
+                            Spacer(Modifier.height(4.dp))
+                            Text(
+                                if (descExpanded) "Channel: ${uiState.streamInfo?.author}\nVideo ID: ${uiState.streamInfo?.videoId}\nFormats: ${uiState.streamInfo?.formats?.size} • HLS: ${uiState.streamInfo?.hlsUrl != null}\n\nTap to collapse" else "Tap to expand description...",
+                                color = Color.Gray, fontSize = 13.sp, maxLines = if (descExpanded) 20 else 2, overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                    Spacer(Modifier.height(16.dp))
+                    Divider(color = MaterialTheme.colorScheme.surfaceVariant, thickness = 1.dp)
+                }
+
+                // Suggested videos (YouTube: related below player)
+                item {
+                    Row(Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text("Suggested", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                        Spacer(Modifier.width(8.dp))
+                        if (related == null && relatedError == null) {
+                            CircularProgressIndicator(modifier = Modifier.size(14.dp), strokeWidth = 2.dp, color = Color.Gray)
+                        }
+                    }
+                }
+                if (related != null) {
+                    items(related!!) { v ->
+                        SearchVideoCard(item = v, onClick = { viewModel.playRelated(v.videoId) })
+                        Divider(color = MaterialTheme.colorScheme.surfaceVariant, thickness = 0.5.dp)
+                    }
+                } else if (relatedError != null) {
+                    item { Text("Couldn't load suggestions.", color = Color.Gray, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)) }
+                }
+
+                // Comments placeholder
+                item {
+                    Divider(color = MaterialTheme.colorScheme.surfaceVariant, thickness = 1.dp, modifier = Modifier.padding(vertical = 10.dp))
                     Column(Modifier.padding(12.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text("215K views  •  2 days ago", color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
-                            Spacer(Modifier.weight(1f))
-                            Icon(if (descExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore, null, tint = Color.White, modifier = Modifier.size(20.dp))
-                        }
-                        Spacer(Modifier.height(4.dp))
-                        Text(
-                            if (descExpanded) "Description: ${uiState.streamInfo?.title ?: ""}\n\nChannel: ${uiState.streamInfo?.author}\nVideo ID: $videoId\nFormats: ${uiState.streamInfo?.formats?.size} • HLS: ${uiState.streamInfo?.hlsUrl != null}\n\nTap to collapse" else "Tap to expand description...",
-                            color = Color.Gray, fontSize = 13.sp, maxLines = if (descExpanded) 20 else 2, overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                }
-
-                Spacer(Modifier.height(12.dp))
-
-                // Quality / Speed quick row
-                Row(Modifier.padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    AssistChip(onClick = { showQualitySheet = true }, label = { Text("${uiState.selectedQuality} • ${playbackSpeed}x") }, leadingIcon = { Icon(Icons.Default.Settings, null, modifier = Modifier.size(16.dp)) }, colors = AssistChipDefaults.assistChipColors(containerColor = MaterialTheme.colorScheme.surfaceVariant, labelColor = Color.White, leadingIconContentColor = Color.White))
-                    AssistChip(onClick = { pm.seekBack(15000) }, label = { Text("15s back") }, colors = AssistChipDefaults.assistChipColors(containerColor = MaterialTheme.colorScheme.surfaceVariant, labelColor = Color.White))
-                    AssistChip(onClick = { /* theatre mode - just toggle fullscreen hint */ isFullscreen = true }, label = { Text("Theatre") }, leadingIcon = { Icon(Icons.Default.Crop169, null, modifier = Modifier.size(16.dp)) }, colors = AssistChipDefaults.assistChipColors(containerColor = MaterialTheme.colorScheme.surfaceVariant, labelColor = Color.White, leadingIconContentColor = Color.White))
-                }
-
-                if (uiState.error != null && uiState.streamInfo != null) {
-                    Spacer(Modifier.height(8.dp))
-                    Row(Modifier.padding(horizontal = 12.dp).clip(RoundedCornerShape(8.dp)).background(Color(0xFF3B1F1F)).padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Default.WarningAmber, null, tint = Color(0xFFFF6B6B))
-                        Spacer(Modifier.width(8.dp))
-                        Text(uiState.error!!, color = Color(0xFFFF6B6B), fontSize = 12.sp, modifier = Modifier.weight(1f))
-                        TextButton(onClick = { viewModel.retry() }) { Text("Refresh", color = Color.White) }
-                    }
-                }
-
-                Spacer(Modifier.height(12.dp))
-                Divider(color = Color(0xFF222222))
-                // Comments placeholder - YouTube style
-                Column(Modifier.padding(12.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("Comments", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                        Spacer(Modifier.width(8.dp))
-                        Text("1.2K", color = Color.Gray, fontSize = 13.sp)
-                    }
-                    Spacer(Modifier.height(8.dp))
-                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.clip(RoundedCornerShape(20.dp)).background(MaterialTheme.colorScheme.surface).fillMaxWidth().padding(10.dp)) {
-                        Box(Modifier.size(24.dp).clip(CircleShape).background(Color(0xFF555555)))
-                        Spacer(Modifier.width(8.dp))
-                        Text("Add a comment...", color = Color.Gray, fontSize = 13.sp)
-                    }
-                    Spacer(Modifier.height(8.dp))
-                    repeat(2) { idx ->
-                        Row(Modifier.padding(vertical = 6.dp)) {
-                            Box(Modifier.size(28.dp).clip(CircleShape).background(Color(0xFF444444)))
+                            Text("Comments", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp)
                             Spacer(Modifier.width(8.dp))
-                            Column {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Text("@user${idx + 1}", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                                    Spacer(Modifier.width(6.dp))
-                                    Text("2h ago", color = Color.Gray, fontSize = 11.sp)
-                                }
-                                Text("Great video! Thanks for sharing.", color = Color.White, fontSize = 13.sp)
-                                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp)) {
-                                    Icon(Icons.Outlined.ThumbUp, null, tint = Color.Gray, modifier = Modifier.size(16.dp))
-                                    Spacer(Modifier.width(4.dp))
-                                    Text("234", color = Color.Gray, fontSize = 11.sp)
-                                    Spacer(Modifier.width(12.dp))
-                                    Icon(Icons.Outlined.ThumbDown, null, tint = Color.Gray, modifier = Modifier.size(16.dp))
-                                }
-                            }
+                            Text("1.2K", color = Color.Gray, fontSize = 13.sp)
                         }
+                        Spacer(Modifier.height(8.dp))
+                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.clip(RoundedCornerShape(20.dp)).background(MaterialTheme.colorScheme.surface).fillMaxWidth().padding(10.dp)) {
+                            Box(Modifier.size(24.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant))
+                            Spacer(Modifier.width(8.dp))
+                            Text("Add a comment...", color = Color.Gray, fontSize = 13.sp)
+                        }
+                        Spacer(Modifier.height(16.dp))
                     }
                 }
-                Spacer(Modifier.height(16.dp))
+                item { Spacer(Modifier.height(16.dp)) }
             }
         }
     }
 }
+
+@Composable
+private fun BrushVert(isFullscreen: Boolean): androidx.compose.ui.graphics.Brush =
+    androidx.compose.ui.graphics.Brush.verticalGradient(
+        colors = listOf(Color.Black.copy(alpha = 0.55f), Color.Transparent)
+    )
 
 @Composable
 private fun ActionChip(icon: ImageVector, label: String, selected: Boolean = false, onClick: () -> Unit) {

@@ -1,13 +1,13 @@
 package com.tubeview.ui.screens
 
-import android.app.Application
-import androidx.lifecycle.*
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
 import androidx.media3.common.PlaybackException
-import com.tubeview.App
 import com.tubeview.data.extractor.StreamRefresher
 import com.tubeview.data.repository.YouTubeRepository
 import com.tubeview.model.StreamInfo
-import com.tubeview.player.PlayerManager
+import com.tubeview.model.VideoItem
+import com.tubeview.player.GlobalPlayer
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
@@ -20,14 +20,17 @@ data class PlayerUiState(
     val error: String? = null
 )
 
+/**
+ * Uses the app-wide [GlobalPlayer] so playback survives navigation:
+ * back → mini player on Home, leaving the app → system PIP.
+ */
 class PlayerViewModel(
-    private val videoId: String,
+    private var videoId: String,
     private val repo: YouTubeRepository,
-    application: Application,
     private val refresher: StreamRefresher = StreamRefresher()
-) : AndroidViewModel(application) {
+) : ViewModel() {
 
-    val playerManager = PlayerManager(application.applicationContext).apply {
+    val playerManager = GlobalPlayer.playerManager().apply {
         setRefresher(refresher)
         setErrorCallback { err ->
             viewModelScope.launch {
@@ -57,7 +60,13 @@ class PlayerViewModel(
                 val final = if (res.isSuccess) res else repo.resolveStream(videoId)
                 final.onSuccess { stream ->
                     _uiState.value = PlayerUiState(isLoading = false, streamInfo = stream, selectedQuality = "Auto")
-                    playerManager.play(stream, "Auto")
+                    val item = VideoItem(
+                        videoId = videoId,
+                        title = stream.title,
+                        channelName = stream.author,
+                        thumbnailUrl = "https://img.youtube.com/vi/$videoId/hqdefault.jpg"
+                    )
+                    GlobalPlayer.start(item, stream)
                 }.onFailure { e ->
                     _uiState.value = PlayerUiState(isLoading = false, error = e.message ?: "Failed to resolve stream")
                 }
@@ -68,19 +77,25 @@ class PlayerViewModel(
         }
     }
 
+    /** Switch to a suggested/related video inside the same player. */
+    fun playRelated(newId: String) {
+        videoId = newId
+        resolve()
+    }
+
     fun selectQuality(q: String) {
         _uiState.value = _uiState.value.copy(selectedQuality = q)
         playerManager.switchQuality(q)
     }
 
     fun retry() = resolve()
-    fun release() { playerManager.release() }
-    override fun onCleared() { release(); super.onCleared() }
+    // NOTE: we intentionally do NOT release on cleared — playback continues
+    // in the mini player / PIP. Close via the mini player's X button.
 }
 
 class PlayerViewModelFactory(private val videoId: String) : ViewModelProvider.Factory {
     @Suppress("UNCHECKED_CAST")
     override fun <T : ViewModel> create(modelClass: Class<T>): T {
-        return PlayerViewModel(videoId, YouTubeRepository(), App.instance) as T
+        return PlayerViewModel(videoId, YouTubeRepository()) as T
     }
 }
