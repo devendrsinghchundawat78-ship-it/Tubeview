@@ -78,10 +78,10 @@ app/src/main/java/com/tubeview/data/extractor/potoken/PoTokenProviderImpl.kt
 
 ## 🐛 Remaining Known Limitations (pre-existing, not errors)
 
-- Age-restricted videos with strict restrictions may still fail (needs cookie/PoToken with login — out of scope)
-- Search continuation (infinite scroll) UI trigger not wired yet
-- Room dependencies declared but unused
-- OTA `update.json` needs to be hosted by user
+- Age-restricted videos with strict restrictions may still fail (needs YouTube login cookie — heavy WebView sign-in, out of scope)
+- Library continue-watching position tracking stores `lastPositionMs` but UI doesn't write position periodically yet (can add as a feature)
+- Related videos via `next` may be sparse
+- OTA: workflow ready — user bas tag push kare (`git tag v1.1 && git push --tags`), GitHub Release ban jayega aur update.json latest APK pe point karega
 
 ## 📥 Build Instructions (local machine)
 
@@ -93,3 +93,10 @@ adb install app/build/outputs/apk/debug/app-debug.apk
 ```
 
 **ZIP download:** workspace clean hai (~5 MB) — download karke directly khol sakte ho.
+
+## 🔑 OTA update — no Firebase needed (GitHub Releases)
+
+1. Bump `versionCode`/`versionName` in `app/build.gradle.kts` **aur** `update.json`
+2. `git tag v1.1 && git push origin v1.1`
+3. Workflow `.github/workflows/release.yml` APK build karke GitHub Release banata hai
+4. `update.json` ka stable URL (`.../releases/latest/download/app-debug.apk`) hamesha latest APK deta hai — in-app "Check for update" usi ko read karta hai
