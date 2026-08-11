@@ -25,10 +25,13 @@ class HomeViewModel(
     private val _uiState = MutableStateFlow(HomeUiState(isLoading = true))
     val uiState: StateFlow<HomeUiState> = _uiState
 
+    private var isLoadingMore = false
+
     init { loadFeed(VideoCategory.All) }
 
     fun selectCategory(cat: VideoCategory) {
         _selectedCategory.value = cat
+        isLoadingMore = false
         loadFeed(cat)
     }
 
@@ -42,6 +45,32 @@ class HomeViewModel(
     }
 
     fun refresh() = loadFeed(_selectedCategory.value)
+
+    /** Infinite scroll: load the next page using the saved continuation token. */
+    fun loadMore() {
+        val token = _uiState.value.continuation ?: return
+        if (isLoadingMore || _uiState.value.isLoading) return
+        isLoadingMore = true
+        viewModelScope.launch {
+            _uiState.value = _uiState.value.copy(isLoading = true)
+            val res = repo.getHomeFeedMore(_selectedCategory.value, token)
+            isLoadingMore = false
+            res.onSuccess { (more, cont) ->
+                _uiState.value = _uiState.value.copy(
+                    videos = _uiState.value.videos + more,
+                    continuation = cont,
+                    isLoading = false
+                )
+            }.onFailure { e ->
+                // stop auto-retrying; user can refresh or change category
+                _uiState.value = _uiState.value.copy(
+                    isLoading = false,
+                    error = e.message ?: "Could not load more",
+                    continuation = null
+                )
+            }
+        }
+    }
 
     private fun loadFeed(category: VideoCategory) {
         viewModelScope.launch {

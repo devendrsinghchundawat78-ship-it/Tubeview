@@ -68,6 +68,32 @@ class YouTubeRepository {
         } catch (e: Exception) { Result.failure(e) }
     }
 
+    /** Next page of the home feed for a category (infinite scroll). */
+    suspend fun getHomeFeedMore(category: VideoCategory, token: String): Result<Pair<List<VideoItem>, String?>> = withContext(Dispatchers.IO) {
+        try {
+            val (items, cont) = when (category) {
+                VideoCategory.Trending -> {
+                    val j = InnerTubeClient.browse("FEtrending", continuation = token)
+                    YouTubeParser.parseBrowseVideos(j) to YouTubeParser.parseContinuation(j)
+                }
+                VideoCategory.All -> {
+                    val j = InnerTubeClient.browse("FEexplore", continuation = token)
+                    val explore = YouTubeParser.parseBrowseVideos(j)
+                    if (explore.isNotEmpty()) explore to YouTubeParser.parseContinuation(j)
+                    else {
+                        val s = InnerTubeClient.search("trending videos", continuation = token)
+                        YouTubeParser.parseSearchVideos(s) to YouTubeParser.parseContinuation(s)
+                    }
+                }
+                else -> {
+                    val s = InnerTubeClient.search(category.query, continuation = token)
+                    YouTubeParser.parseSearchVideos(s) to YouTubeParser.parseContinuation(s)
+                }
+            }
+            Result.success(items.filter { it.thumbnailUrl.isNotBlank() } to cont)
+        } catch (e: Exception) { Result.failure(e) }
+    }
+
     /** Shorts feed — searches with the Shorts filter, falls back to a plain shorts search. */
     suspend fun getShortsFeed(): Result<List<VideoItem>> = withContext(Dispatchers.IO) {
         try {

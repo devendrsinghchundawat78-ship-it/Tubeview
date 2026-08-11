@@ -4,7 +4,10 @@ import kotlinx.coroutines.launch
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.*
@@ -60,6 +63,17 @@ class MainActivity : ComponentActivity() {
                 val musicTabs = listOf("music_home", "search", "music_library", "settings")
                 val tabs = if (appMode == AppMode.VIDEO) videoTabs else musicTabs
                 var dragOffset by remember { mutableStateOf(0f) }
+                var chromeVisible by remember { mutableStateOf(true) }
+
+                // Tab navigation helper — also brings the bottom bar back after scrolling
+                val goToTab: (Int, String, Boolean) -> Unit = { idx, route, toHome ->
+                    chromeVisible = true
+                    selectedTab = idx
+                    nav.navigate(route) {
+                        if (toHome) popUpTo("home") { inclusive = false }
+                        launchSingleTop = true
+                    }
+                }
 
                 // Restore signed-in YouTube session from persisted cookies (if any)
                 LaunchedEffect(Unit) {
@@ -69,6 +83,11 @@ class MainActivity : ComponentActivity() {
                 Scaffold(
                     containerColor = Color(0xFF0F0F0F),
                     bottomBar = {
+                        AnimatedVisibility(
+                            visible = chromeVisible,
+                            enter = slideInVertically { it },
+                            exit = slideOutVertically { it }
+                        ) {
                         Box(
                             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp).navigationBarsPadding(),
                             contentAlignment = Alignment.Center
@@ -80,19 +99,20 @@ class MainActivity : ComponentActivity() {
                                 Box(modifier = Modifier.fillMaxSize().background(Color.White.copy(alpha = 0.04f)).blur(12.dp))
                                 Row(modifier = Modifier.fillMaxSize().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceAround) {
                                     if (appMode == AppMode.VIDEO) {
-                                        FloatingNavItem(selected = selectedTab == 0, icon = Icons.Default.Home, label = "Home", onClick = { selectedTab = 0; nav.navigate("home") { popUpTo("home") { inclusive = false }; launchSingleTop = true } })
-                                        FloatingNavItem(selected = selectedTab == 1, icon = Icons.Default.PlayCircleOutline, label = "Shorts", onClick = { selectedTab = 1; nav.navigate("shorts") { launchSingleTop = true } })
-                                        CreateNavItem(selected = selectedTab == 2, onClick = { selectedTab = 2; nav.navigate("upload") { launchSingleTop = true } })
-                                        FloatingNavItem(selected = selectedTab == 3, icon = Icons.Default.Subscriptions, label = "Subscriptions", onClick = { selectedTab = 3; nav.navigate("subscriptions") { launchSingleTop = true } })
-                                        FloatingNavItem(selected = selectedTab == 4, icon = Icons.Default.AccountCircle, label = "You", onClick = { selectedTab = 4; nav.navigate("you") { launchSingleTop = true } })
+                                        FloatingNavItem(selected = selectedTab == 0, icon = Icons.Default.Home, label = "Home", onClick = { goToTab(0, "home", true) })
+                                        FloatingNavItem(selected = selectedTab == 1, icon = Icons.Default.PlayCircleOutline, label = "Shorts", onClick = { goToTab(1, "shorts", false) })
+                                        CreateNavItem(selected = selectedTab == 2, onClick = { goToTab(2, "upload", false) })
+                                        FloatingNavItem(selected = selectedTab == 3, icon = Icons.Default.Subscriptions, label = "Subscriptions", onClick = { goToTab(3, "subscriptions", false) })
+                                        FloatingNavItem(selected = selectedTab == 4, icon = Icons.Default.AccountCircle, label = "You", onClick = { goToTab(4, "you", false) })
                                     } else {
-                                        FloatingNavItem(selected = selectedTab == 0, icon = Icons.Default.Home, label = "Home", onClick = { selectedTab = 0; nav.navigate("music_home") { launchSingleTop = true } })
-                                        FloatingNavItem(selected = selectedTab == 1, icon = Icons.Default.Search, label = "Search", onClick = { selectedTab = 1; nav.navigate("search") { launchSingleTop = true } })
-                                        FloatingNavItem(selected = selectedTab == 2, icon = Icons.Default.MusicNote, label = "Library", onClick = { selectedTab = 2; nav.navigate("music_library") { launchSingleTop = true } })
-                                        FloatingNavItem(selected = selectedTab == 3, icon = Icons.Default.Settings, label = "Settings", onClick = { selectedTab = 3; nav.navigate("settings") { launchSingleTop = true } })
+                                        FloatingNavItem(selected = selectedTab == 0, icon = Icons.Default.Home, label = "Home", onClick = { goToTab(0, "music_home", false) })
+                                        FloatingNavItem(selected = selectedTab == 1, icon = Icons.Default.Search, label = "Search", onClick = { goToTab(1, "search", false) })
+                                        FloatingNavItem(selected = selectedTab == 2, icon = Icons.Default.MusicNote, label = "Library", onClick = { goToTab(2, "music_library", false) })
+                                        FloatingNavItem(selected = selectedTab == 3, icon = Icons.Default.Settings, label = "Settings", onClick = { goToTab(3, "settings", false) })
                                     }
                                 }
                             }
+                        }
                         }
                     }
                 ) { padding ->
@@ -100,8 +120,8 @@ class MainActivity : ComponentActivity() {
                         detectHorizontalDragGestures(
                             onDragEnd = {
                                 when {
-                                    dragOffset < -80 && selectedTab < tabs.size - 1 -> { selectedTab += 1; nav.navigate(tabs[selectedTab]) { launchSingleTop = true } }
-                                    dragOffset > 80 && selectedTab > 0 -> { selectedTab -= 1; nav.navigate(tabs[selectedTab]) { launchSingleTop = true } }
+                                    dragOffset < -80 && selectedTab < tabs.size - 1 -> { chromeVisible = true; selectedTab += 1; nav.navigate(tabs[selectedTab]) { launchSingleTop = true } }
+                                    dragOffset > 80 && selectedTab > 0 -> { chromeVisible = true; selectedTab -= 1; nav.navigate(tabs[selectedTab]) { launchSingleTop = true } }
                                 }
                                 dragOffset = 0f
                             },
@@ -110,12 +130,12 @@ class MainActivity : ComponentActivity() {
                     }) {
                         NavHost(navController = nav, startDestination = "home") {
                             composable("home") {
-                                HomeScreen(appMode = appMode, onModeChange = { newMode -> scope.launch { modeStore.setMode(newMode); selectedTab = 0; nav.navigate(if (newMode == AppMode.VIDEO) "home" else "music_home") { launchSingleTop = true } } }, onVideoClick = { id -> nav.navigate("player/$id") }, onSearchClick = { nav.navigate("search") })
+                                HomeScreen(appMode = appMode, onModeChange = { newMode -> scope.launch { modeStore.setMode(newMode); selectedTab = 0; chromeVisible = true; nav.navigate(if (newMode == AppMode.VIDEO) "home" else "music_home") { launchSingleTop = true } } }, onVideoClick = { id -> nav.navigate("player/$id") }, onSearchClick = { nav.navigate("search") }, onChromeVisibilityChange = { chromeVisible = it })
                             }
                             composable("music_home") {
                                 MusicHomeScreen(onSongClick = { id -> nav.navigate("music_player/$id") }, onSearchClick = { nav.navigate("search") })
                             }
-                            composable("shorts") { ShortsScreen(onVideoClick = { id -> nav.navigate("player/$id") }) }
+                            composable("shorts") { ShortsScreen(onVideoClick = { id -> nav.navigate("player/$id") }, onChromeVisibilityChange = { chromeVisible = it }) }
                             composable("upload") { UploadScreen(onBack = { nav.popBackStack() }, onLoginClick = { nav.navigate("login") }) }
                             composable("explore") { ExploreScreen(onTopicClick = {}, onVideoClick = { id -> nav.navigate("player/$id") }) }
                             composable("search") { SearchScreen(onVideoClick = { id ->
