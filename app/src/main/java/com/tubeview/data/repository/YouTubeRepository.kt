@@ -67,4 +67,17 @@ class YouTubeRepository {
             Result.success(YouTubeParser.parseBrowseVideos(j).filter { it.thumbnailUrl.isNotBlank() })
         } catch (e: Exception) { Result.failure(e) }
     }
+
+    /** Shorts feed — searches with the Shorts filter, falls back to a plain shorts search. */
+    suspend fun getShortsFeed(): Result<List<VideoItem>> = withContext(Dispatchers.IO) {
+        try {
+            val filtered = InnerTubeClient.search("shorts", params = "EgIYAQ%3D%3D")
+            var items = YouTubeParser.parseSearchVideos(filtered).filter { it.thumbnailUrl.isNotBlank() }
+            if (items.isEmpty()) {
+                val plain = InnerTubeClient.search("shorts")
+                items = YouTubeParser.parseSearchVideos(plain).filter { it.thumbnailUrl.isNotBlank() }
+            }
+            Result.success(items.take(50))
+        } catch (e: Exception) { Result.failure(e) }
+    }
 }

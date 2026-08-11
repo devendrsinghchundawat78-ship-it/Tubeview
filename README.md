@@ -5,9 +5,12 @@ Premium dark theme (0xFF0F0F0F) general YouTube video discovery & playback. Not 
 ## Final Architecture
 
 ```
-UI
+UI (bottom bar: Home | Shorts | + | Subscriptions | You)
  ├── Home (dynamic feed + category chips)
- ├── Explore (topic grid → filtered feed)
+ ├── Shorts (vertical Shorts feed → plays in player)
+ ├── Upload (pick video → publish to signed-in channel; web-session flow)
+ ├── Subscriptions (signed-in channel feed)
+ ├── You (profile: sign in/out, history, favorites, settings)
  ├── Search (keyword search, no URL paste)
  ├── Library (history/favorites/continue - DataStore local, never stores stream URLs)
  └── Settings

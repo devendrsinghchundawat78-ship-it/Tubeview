@@ -8,6 +8,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
@@ -55,7 +56,7 @@ class MainActivity : ComponentActivity() {
                     val nav = rememberNavController()
                 val scope = rememberCoroutineScope()
                 var selectedTab by remember { mutableStateOf(0) }
-                val videoTabs = listOf("home", "explore", "search", "library", "settings")
+                val videoTabs = listOf("home", "shorts", "upload", "subscriptions", "you")
                 val musicTabs = listOf("music_home", "search", "music_library", "settings")
                 val tabs = if (appMode == AppMode.VIDEO) videoTabs else musicTabs
                 var dragOffset by remember { mutableStateOf(0f) }
@@ -80,10 +81,10 @@ class MainActivity : ComponentActivity() {
                                 Row(modifier = Modifier.fillMaxSize().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceAround) {
                                     if (appMode == AppMode.VIDEO) {
                                         FloatingNavItem(selected = selectedTab == 0, icon = Icons.Default.Home, label = "Home", onClick = { selectedTab = 0; nav.navigate("home") { popUpTo("home") { inclusive = false }; launchSingleTop = true } })
-                                        FloatingNavItem(selected = selectedTab == 1, icon = Icons.Default.Explore, label = "Explore", onClick = { selectedTab = 1; nav.navigate("explore") { launchSingleTop = true } })
-                                        FloatingNavItem(selected = selectedTab == 2, icon = Icons.Default.Search, label = "Search", onClick = { selectedTab = 2; nav.navigate("search") { launchSingleTop = true } })
-                                        FloatingNavItem(selected = selectedTab == 3, icon = Icons.Default.VideoLibrary, label = "Library", onClick = { selectedTab = 3; nav.navigate("library") { launchSingleTop = true } })
-                                        FloatingNavItem(selected = selectedTab == 4, icon = Icons.Default.Settings, label = "Settings", onClick = { selectedTab = 4; nav.navigate("settings") { launchSingleTop = true } })
+                                        FloatingNavItem(selected = selectedTab == 1, icon = Icons.Default.PlayCircleOutline, label = "Shorts", onClick = { selectedTab = 1; nav.navigate("shorts") { launchSingleTop = true } })
+                                        CreateNavItem(selected = selectedTab == 2, onClick = { selectedTab = 2; nav.navigate("upload") { launchSingleTop = true } })
+                                        FloatingNavItem(selected = selectedTab == 3, icon = Icons.Default.Subscriptions, label = "Subscriptions", onClick = { selectedTab = 3; nav.navigate("subscriptions") { launchSingleTop = true } })
+                                        FloatingNavItem(selected = selectedTab == 4, icon = Icons.Default.AccountCircle, label = "You", onClick = { selectedTab = 4; nav.navigate("you") { launchSingleTop = true } })
                                     } else {
                                         FloatingNavItem(selected = selectedTab == 0, icon = Icons.Default.Home, label = "Home", onClick = { selectedTab = 0; nav.navigate("music_home") { launchSingleTop = true } })
                                         FloatingNavItem(selected = selectedTab == 1, icon = Icons.Default.Search, label = "Search", onClick = { selectedTab = 1; nav.navigate("search") { launchSingleTop = true } })
@@ -114,15 +115,21 @@ class MainActivity : ComponentActivity() {
                             composable("music_home") {
                                 MusicHomeScreen(onSongClick = { id -> nav.navigate("music_player/$id") }, onSearchClick = { nav.navigate("search") })
                             }
+                            composable("shorts") { ShortsScreen(onVideoClick = { id -> nav.navigate("player/$id") }) }
+                            composable("upload") { UploadScreen(onBack = { nav.popBackStack() }, onLoginClick = { nav.navigate("login") }) }
                             composable("explore") { ExploreScreen(onTopicClick = {}, onVideoClick = { id -> nav.navigate("player/$id") }) }
                             composable("search") { SearchScreen(onVideoClick = { id ->
                                 if (appMode == AppMode.MUSIC) nav.navigate("music_player/$id") else nav.navigate("player/$id")
                             }, onBack = { nav.popBackStack() }) }
-                            composable("library") { LibraryScreen(onVideoClick = { id -> nav.navigate("player/$id") }, onSubscriptionsClick = { nav.navigate("subscriptions") }) }
+                            composable("you") { YouScreen(onHistory = { nav.navigate("library?tab=0") }, onFavorites = { nav.navigate("library?tab=1") }, onSubscriptions = { nav.navigate("subscriptions") }, onSettings = { nav.navigate("settings") }, onLogin = { nav.navigate("login") }) }
+                            composable("library?tab={tab}", arguments = listOf(navArgument("tab") { type = NavType.IntType; defaultValue = 0 })) { bs ->
+                                val tab = bs.arguments?.getInt("tab") ?: 0
+                                LibraryScreen(onVideoClick = { id -> nav.navigate("player/$id") }, onSubscriptionsClick = { nav.navigate("subscriptions") }, initialTab = tab)
+                            }
                             composable("music_library") { MusicLibraryScreen(onSongClick = { id -> nav.navigate("music_player/$id") }) }
                             composable("settings") { SettingsScreen(onLoginClick = { nav.navigate("login") }) }
                             composable("login") { LoginScreen(onBack = { nav.popBackStack() }, onLoggedIn = { nav.popBackStack() }) }
-                            composable("subscriptions") { SubscriptionsScreen(onVideoClick = { id -> nav.navigate("player/$id") }, onBack = { nav.popBackStack() }) }
+                            composable("subscriptions") { SubscriptionsScreen(onVideoClick = { id -> nav.navigate("player/$id") }, onBack = { nav.popBackStack() }, onLoginClick = { nav.navigate("login") }) }
                             composable("player/{videoId}", arguments = listOf(navArgument("videoId") { type = NavType.StringType })) { backStack ->
                                 val vid = backStack.arguments?.getString("videoId") ?: return@composable
                                 PlayerScreen(videoId = vid, onBack = { nav.popBackStack() })
@@ -147,3 +154,34 @@ private fun FloatingNavItem(selected: Boolean, icon: androidx.compose.ui.graphic
         Text(label, color = if (selected) Color.White else Color(0xFF8E8E93), style = MaterialTheme.typography.labelSmall, maxLines = 1)
     }
 }
+
+/** Middle "+" button — YouTube-style red circle. Opens the Upload screen. */
+@Composable
+private fun CreateNavItem(selected: Boolean, onClick: () -> Unit) {
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = Modifier
+            .clip(RoundedCornerShape(16.dp))
+            .background(if (selected) Color.White.copy(alpha = 0.12f) else Color.Transparent)
+            .padding(horizontal = 12.dp, vertical = 4.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .size(38.dp)
+                .clip(CircleShape)
+                .background(Color(0xFFFF0000))
+                .clickableNoIndication(onClick),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(Icons.Default.Add, contentDescription = "Create / Upload", tint = Color.White, modifier = Modifier.size(24.dp))
+        }
+        Text("Create", color = if (selected) Color.White else Color(0xFF8E8E93), style = MaterialTheme.typography.labelSmall, maxLines = 1)
+    }
+}
+
+private fun Modifier.clickableNoIndication(onClick: () -> Unit): Modifier =
+    this.then(androidx.compose.foundation.clickable(
+        interactionSource = androidx.compose.foundation.interaction.MutableInteractionSource(),
+        indication = null,
+        onClick = onClick
+    ))

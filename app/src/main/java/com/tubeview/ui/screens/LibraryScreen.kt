@@ -26,7 +26,8 @@ import kotlinx.coroutines.launch
 @Composable
 fun LibraryScreen(
     onVideoClick: (String) -> Unit,
-    onSubscriptionsClick: () -> Unit = {}
+    onSubscriptionsClick: () -> Unit = {},
+    initialTab: Int = 0
 ) {
     val context = LocalContext.current
     val store = remember { LibraryStore(context) }
@@ -35,7 +36,7 @@ fun LibraryScreen(
     val history by store.historyFlow().collectAsState(initial = emptyList())
     val favorites by store.favoritesFlow().collectAsState(initial = emptyList())
     val isLoggedIn by accountStore.isLoggedInFlow().collectAsState(initial = false)
-    var tab by remember { mutableStateOf(0) }
+    var tab by remember { mutableStateOf(initialTab) }
 
     Scaffold(
         topBar = { TopAppBar(title = { Text("Library", color = Color.White) }, colors = TopAppBarDefaults.topAppBarColors(containerColor = Color(0xFF0F0F0F))) },
