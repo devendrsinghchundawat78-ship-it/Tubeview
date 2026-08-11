@@ -45,7 +45,7 @@ fun MusicHomeScreen(
         viewModel.selectMusicMood(q)
     }
 
-    Column(Modifier.fillMaxSize().background(Color(0xFF0F0F0F))) {
+    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         // Quick chips like YouTube Music
         LazyRow(modifier = Modifier.fillMaxWidth().padding(8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             items(moods) { mood ->
@@ -55,7 +55,7 @@ fun MusicHomeScreen(
                     label = { Text(mood) },
                     colors = FilterChipDefaults.filterChipColors(
                         selectedContainerColor = Color.White, selectedLabelColor = Color.Black,
-                        containerColor = Color(0xFF303030), labelColor = Color.White
+                        containerColor = MaterialTheme.colorScheme.surfaceVariant, labelColor = Color.White
                     )
                 )
             }

@@ -71,10 +71,10 @@ fun UploadScreen(
             TopAppBar(
                 navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, null, tint = Color.White) } },
                 title = { Text("Upload to YouTube", color = Color.White) },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color(0xFF0F0F0F))
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background)
             )
         },
-        containerColor = Color(0xFF0F0F0F)
+        containerColor = MaterialTheme.colorScheme.background
     ) { padding ->
         if (!isLoggedIn) {
             // ---- Not signed in ----
@@ -103,12 +103,12 @@ fun UploadScreen(
             ) {
                 // Video picker card
                 Surface(
-                    color = Color(0xFF212121),
+                    color = MaterialTheme.colorScheme.surface,
                     shape = RoundedCornerShape(16.dp),
                     modifier = Modifier.fillMaxWidth().clickable(enabled = !uploading) { pickVideo.launch("video/*") }
                 ) {
                     Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Default.Videocam, null, tint = Color(0xFFFF0000), modifier = Modifier.size(28.dp))
+                        Icon(Icons.Default.Videocam, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(28.dp))
                         Spacer(Modifier.width(12.dp))
                         Column(Modifier.weight(1f)) {
                             Text(
@@ -148,7 +148,7 @@ fun UploadScreen(
 
                 // Privacy
                 Text("Privacy", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                Surface(color = Color(0xFF212121), shape = RoundedCornerShape(16.dp)) {
+                Surface(color = MaterialTheme.colorScheme.surface, shape = RoundedCornerShape(16.dp)) {
                     Column(Modifier.padding(4.dp)) {
                         listOf("public" to "Public", "unlisted" to "Unlisted", "private" to "Private").forEach { (key, label) ->
                             Row(
@@ -168,7 +168,7 @@ fun UploadScreen(
                 }
 
                 if (preparing) {
-                    Surface(color = Color(0xFF212121), shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()) {
+                    Surface(color = MaterialTheme.colorScheme.surface, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()) {
                         Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                             CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp, color = Color.White)
                             Spacer(Modifier.width(10.dp))
@@ -178,7 +178,7 @@ fun UploadScreen(
                 }
 
                 if (uploading) {
-                    Surface(color = Color(0xFF212121), shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()) {
+                    Surface(color = MaterialTheme.colorScheme.surface, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()) {
                         Column(Modifier.padding(12.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp, color = Color.White)
@@ -189,7 +189,7 @@ fun UploadScreen(
                             LinearProgressIndicator(
                                 progress = { progress / 100f },
                                 modifier = Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(2.dp)),
-                                color = Color(0xFFFF0000),
+                                color = MaterialTheme.colorScheme.primary,
                                 trackColor = Color(0xFF333333)
                             )
                         }
@@ -230,7 +230,7 @@ fun UploadScreen(
                         }
                     },
                     enabled = pickedUri != null && title.isNotBlank() && !uploading && !preparing,
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFF0000), contentColor = Color.White),
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary, contentColor = Color.White),
                     shape = RoundedCornerShape(24.dp),
                     modifier = Modifier.fillMaxWidth().height(48.dp)
                 ) {

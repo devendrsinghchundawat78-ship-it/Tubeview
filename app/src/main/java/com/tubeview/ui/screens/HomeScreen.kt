@@ -78,10 +78,10 @@ fun HomeScreen(
         if (shouldLoadMore) viewModel.loadMore()
     }
 
-    Box(modifier = Modifier.fillMaxSize().background(Color(0xFF0F0F0F))) {
+    Box(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         Column(modifier = Modifier.fillMaxSize()) {
             Spacer(Modifier.height(if (chromeHidden) 0.dp else 56.dp))
-            Surface(color = Color(0xFF0F0F0F).copy(alpha = 0.92f), modifier = Modifier.fillMaxWidth()) {
+            Surface(color = MaterialTheme.colorScheme.background.copy(alpha = 0.92f), modifier = Modifier.fillMaxWidth()) {
                 LazyRow(modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(VideoCategory.values()) { cat ->
                         FilterChip(
@@ -90,7 +90,7 @@ fun HomeScreen(
                             label = { Text(cat.displayName) },
                             colors = FilterChipDefaults.filterChipColors(
                                 selectedContainerColor = Color.White, selectedLabelColor = Color.Black,
-                                containerColor = Color(0xFF303030), labelColor = Color.White
+                                containerColor = MaterialTheme.colorScheme.surfaceVariant, labelColor = Color.White
                             )
                         )
                     }
@@ -144,7 +144,7 @@ fun HomeScreen(
         ) {
             Box(
                 modifier = Modifier.fillMaxWidth().height(56.dp)
-                    .background(Brush.verticalGradient(colors = listOf(Color(0xFF0F0F0F).copy(alpha = 0.88f), Color(0xFF0F0F0F).copy(alpha = 0.0f))))
+                    .background(Brush.verticalGradient(colors = listOf(MaterialTheme.colorScheme.background.copy(alpha = 0.88f), MaterialTheme.colorScheme.background.copy(alpha = 0.0f))))
             ) {
                 Box(modifier = Modifier.matchParentSize().clip(RoundedCornerShape(0.dp)).background(Color.White.copy(alpha = 0.03f)).blur(16.dp))
                 TubeViewTopBarWithSwitcher(currentMode = appMode, onModeChange = onModeChange, onSearchClick = onSearchClick)

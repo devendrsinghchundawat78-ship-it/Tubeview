@@ -90,11 +90,11 @@ fun ShortsScreen(
                             Icon(androidx.compose.material.icons.Icons.Default.PlayCircleOutline, null, tint = Color.White, modifier = Modifier.size(18.dp))
                         }
                     },
-                    colors = TopAppBarDefaults.topAppBarColors(containerColor = Color(0xFF0F0F0F))
+                    colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background)
                 )
             }
         },
-        containerColor = Color(0xFF0F0F0F)
+        containerColor = MaterialTheme.colorScheme.background
     ) { padding ->
         Box(Modifier.padding(padding).fillMaxSize()) {
             when {

@@ -39,26 +39,26 @@ fun LibraryScreen(
     var tab by remember { mutableStateOf(initialTab) }
 
     Scaffold(
-        topBar = { TopAppBar(title = { Text("Library", color = Color.White) }, colors = TopAppBarDefaults.topAppBarColors(containerColor = Color(0xFF0F0F0F))) },
-        containerColor = Color(0xFF0F0F0F)
+        topBar = { TopAppBar(title = { Text("Library", color = Color.White) }, colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background)) },
+        containerColor = MaterialTheme.colorScheme.background
     ) { padding ->
         Column(Modifier.padding(padding).fillMaxSize()) {
             // Subscriptions shortcut (only when signed in)
             if (isLoggedIn) {
                 Surface(
-                    color = Color(0xFF212121),
+                    color = MaterialTheme.colorScheme.surface,
                     shape = RoundedCornerShape(16.dp),
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp).clickable { onSubscriptionsClick() }
                 ) {
                     Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Default.Subscriptions, contentDescription = null, tint = Color(0xFFFF0000), modifier = Modifier.size(22.dp))
+                        Icon(Icons.Default.Subscriptions, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(22.dp))
                         Spacer(Modifier.width(10.dp))
                         Text("Subscriptions", color = Color.White, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f), fontSize = 14.sp)
                         Icon(Icons.Default.ChevronRight, contentDescription = null, tint = Color.Gray, modifier = Modifier.size(20.dp))
                     }
                 }
             }
-            TabRow(selectedTabIndex = tab, containerColor = Color(0xFF212121), contentColor = Color.White) {
+            TabRow(selectedTabIndex = tab, containerColor = MaterialTheme.colorScheme.surface, contentColor = Color.White) {
                 Tab(selected = tab == 0, onClick = { tab = 0 }, text = { Text("History") })
                 Tab(selected = tab == 1, onClick = { tab = 1 }, text = { Text("Favorites") })
                 Tab(selected = tab == 2, onClick = { tab = 2 }, text = { Text("Continue") })

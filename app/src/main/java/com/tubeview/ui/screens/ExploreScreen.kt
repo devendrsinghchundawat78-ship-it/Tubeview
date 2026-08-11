@@ -45,8 +45,8 @@ fun ExploreScreen(
     val uiState by viewModel.uiState.collectAsState()
 
     Scaffold(
-        topBar = { TopAppBar(title = { Text("Explore", color = Color.White) }, colors = TopAppBarDefaults.topAppBarColors(containerColor = Color(0xFF0F0F0F))) },
-        containerColor = Color(0xFF0F0F0F)
+        topBar = { TopAppBar(title = { Text("Explore", color = Color.White) }, colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background)) },
+        containerColor = MaterialTheme.colorScheme.background
     ) { padding ->
         Column(Modifier.padding(padding).fillMaxSize()) {
             // Topic grid
@@ -57,7 +57,7 @@ fun ExploreScreen(
                             viewModel.selectCategory(topic.category)
                             onTopicClick(topic.category)
                         },
-                        colors = CardDefaults.cardColors(containerColor = Color(0xFF212121))
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
                     ) {
                         Row(Modifier.fillMaxSize().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                             Icon(topic.icon, null, tint = Color.White, modifier = Modifier.size(28.dp))

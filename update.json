@@ -1,7 +1,7 @@
 {
-  "versionCode": 1,
-  "versionName": "1.0",
+  "versionCode": 2,
+  "versionName": "1.1",
   "apkUrl": "https://github.com/devendrsinghchundawat78-ship-it/Tubeview/releases/latest/download/app-debug.apk",
-  "changelog": "Initial release",
-  "forceUpdate": false
+  "changelog": "New update available — tap Install to continue using TubeView.",
+  "forceUpdate": true
 }

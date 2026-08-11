@@ -36,7 +36,7 @@ fun MusicPlayerScreen(
     var isDragging by remember { mutableStateOf(false) }
     LaunchedEffect(pos, dur) { if (!isDragging && dur > 0) sliderPos = pos.toFloat() / dur }
 
-    Column(Modifier.fillMaxSize().background(Color(0xFF0F0F0F)).padding(16.dp)) {
+    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).padding(16.dp)) {
         // Top bar
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) { Icon(Icons.Default.KeyboardArrowDown, null, tint = Color.White) }
@@ -46,7 +46,7 @@ fun MusicPlayerScreen(
         Spacer(Modifier.height(24.dp))
         // Artwork - YouTube Music style large square
         Box(
-            modifier = Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(12.dp)).background(Color(0xFF212121)),
+            modifier = Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.surface),
             contentAlignment = Alignment.Center
         ) {
             if (uiState.streamInfo != null) {
@@ -85,13 +85,13 @@ fun MusicPlayerScreen(
         }
         Spacer(Modifier.height(16.dp))
         // BG play indicator
-        Surface(color = Color(0xFF212121), shape = RoundedCornerShape(20.dp)) {
+        Surface(color = MaterialTheme.colorScheme.surface, shape = RoundedCornerShape(20.dp)) {
             Row(Modifier.padding(horizontal = 12.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Default.Headset, null, tint = Color(0xFF1DB954), modifier = Modifier.size(16.dp))
                 Spacer(Modifier.width(6.dp))
                 Text("Background play enabled", color = Color.Gray, fontSize = 11.sp)
                 Spacer(Modifier.width(6.dp))
-                Text("• Premium", color = Color(0xFFFF0000), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                Text("• Premium", color = MaterialTheme.colorScheme.primary, fontSize = 11.sp, fontWeight = FontWeight.Bold)
             }
         }
     }

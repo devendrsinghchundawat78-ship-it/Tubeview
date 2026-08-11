@@ -29,8 +29,12 @@ import com.tubeview.data.local.AccountStore
 import com.tubeview.data.local.AppMode
 import com.tubeview.data.local.AppModeStore
 import com.tubeview.data.local.ThemeStore
+import com.tubeview.data.ota.UpdateManager
+import com.tubeview.data.ota.UpdateInfo
+import com.tubeview.ui.components.ForceUpdateOverlay
 import com.tubeview.ui.components.GlassBottomBar
 import com.tubeview.ui.components.GlassNavItem
+import com.tubeview.ui.components.UpdateState
 import com.tubeview.ui.screens.*
 import com.tubeview.ui.screens.music.MusicHomeScreen
 import com.tubeview.ui.screens.music.MusicLibraryScreen
@@ -49,11 +53,52 @@ class MainActivity : ComponentActivity() {
             com.tubeview.ui.theme.TubeViewTheme(appTheme = appTheme, dynamicEnabled = dynamicEnabled) {
                 val prefs = remember { getSharedPreferences("tubeview_prefs", MODE_PRIVATE) }
                 var showIntro by remember { mutableStateOf(!prefs.getBoolean("intro_seen", false)) }
+                val scope = rememberCoroutineScope()
+
+                // ---- OTA auto-update state (checked on launch) ----
+                val updateManager = remember { UpdateManager(applicationContext) }
+                var updateState by remember { mutableStateOf<UpdateState>(UpdateState.None) }
+                var updateInfo by remember { mutableStateOf<UpdateInfo?>(null) }
+
+                val startAutoUpdate: (UpdateInfo) -> Unit = { info ->
+                    updateInfo = info
+                    updateState = UpdateState.Downloading(0, info.forceUpdate)
+                    scope.launch {
+                        val res = updateManager.downloadApk(info.apkUrl) { p ->
+                            updateState = UpdateState.Downloading(p, info.forceUpdate)
+                        }
+                        res.onSuccess {
+                            updateState = UpdateState.Ready(info.forceUpdate)
+                            // Non-forced updates install automatically without asking.
+                            if (!info.forceUpdate) {
+                                if (updateManager.canInstallUnknownApps()) {
+                                    updateManager.installApk()
+                                    updateState = UpdateState.None
+                                } else {
+                                    updateManager.requestInstallPermission()
+                                }
+                            }
+                        }.onFailure { e ->
+                            updateState = UpdateState.Error(e.message ?: "Update failed", info.forceUpdate)
+                        }
+                    }
+                }
+
+                // Check for updates once on launch (silent; only force updates block the UI)
+                LaunchedEffect(Unit) {
+                    // Restore signed-in YouTube session
+                    SessionManager.update(accountStore.loadCookies())
+                    val res = updateManager.checkForUpdate(BuildConfig.VERSION_CODE)
+                    res.onSuccess { info ->
+                        if (info != null) startAutoUpdate(info)
+                    }.onFailure { /* no internet / not hosted yet — silently skip */ }
+                }
+
                 if (showIntro) {
                     IntroScreen(onFinish = { prefs.edit().putBoolean("intro_seen", true).apply(); showIntro = false })
                 } else {
+                    Box(modifier = Modifier.fillMaxSize()) {
                     val nav = rememberNavController()
-                val scope = rememberCoroutineScope()
                 var selectedTab by remember { mutableStateOf(0) }
                 val videoTabs = listOf("home", "shorts", "upload", "subscriptions", "you")
                 val musicTabs = listOf("music_home", "search", "music_library", "settings")
@@ -92,7 +137,7 @@ class MainActivity : ComponentActivity() {
                 }
 
                 Scaffold(
-                    containerColor = Color(0xFF0F0F0F),
+                    containerColor = MaterialTheme.colorScheme.background,
                     bottomBar = {
                         AnimatedVisibility(
                             visible = chromeVisible,
@@ -164,6 +209,20 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                 }
+                // Full-screen blocking overlay for forced updates
+                ForceUpdateOverlay(
+                    state = updateState,
+                    updateInfo = updateInfo,
+                    onInstall = {
+                        if (updateManager.canInstallUnknownApps()) {
+                            updateManager.installApk()
+                            updateState = UpdateState.Ready(true)
+                        } else {
+                            updateManager.requestInstallPermission()
+                        }
+                    },
+                    onRetry = { updateInfo?.let { startAutoUpdate(it) } }
+                )
                 }
             }
         }

@@ -15,6 +15,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -187,7 +188,7 @@ private fun GlassNavButton(
                     .size(32.dp)
                     .shadow(8.dp, CircleShape, ambientColor = Color.Black.copy(alpha = 0.5f), spotColor = Color.Black.copy(alpha = 0.5f))
                     .clip(CircleShape)
-                    .background(Color(0xFFFF0000))
+                    .background(MaterialTheme.colorScheme.primary)
                     .graphicsLayer { scaleX = iconScale; scaleY = iconScale },
                 contentAlignment = Alignment.Center
             ) {

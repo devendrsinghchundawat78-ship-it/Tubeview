@@ -26,7 +26,7 @@ fun MusicLibraryScreen(onSongClick: (String) -> Unit) {
     var tab by remember { mutableStateOf(0) }
 
     Column(Modifier.fillMaxSize().padding(4.dp)) {
-        TabRow(selectedTabIndex = tab, containerColor = Color(0xFF0F0F0F), contentColor = Color.White) {
+        TabRow(selectedTabIndex = tab, containerColor = MaterialTheme.colorScheme.background, contentColor = Color.White) {
             Tab(selected = tab == 0, onClick = { tab = 0 }, text = { Text("Playlists") }, icon = { Icon(Icons.Default.MusicNote, null, modifier = Modifier.size(16.dp)) })
             Tab(selected = tab == 1, onClick = { tab = 1 }, text = { Text("Downloads") }, icon = { Icon(Icons.Default.Download, null, modifier = Modifier.size(16.dp)) })
             Tab(selected = tab == 2, onClick = { tab = 2 }, text = { Text("Fav") }, icon = { Icon(Icons.Default.Favorite, null, modifier = Modifier.size(16.dp)) })
@@ -36,7 +36,7 @@ fun MusicLibraryScreen(onSongClick: (String) -> Unit) {
                 // Playlists - from history grouped
                 if (history.isEmpty()) Box(Modifier.fillMaxSize().padding(24.dp)) { Text("No playlists yet. Create from songs.", color = Color.Gray) }
                 else LazyColumn {
-                    item { ListItem(headlineContent = { Text("Liked Songs", color = Color.White, fontWeight = FontWeight.Bold) }, supportingContent = { Text("${fav.size} songs", color = Color.Gray) }, leadingContent = { Icon(Icons.Default.Favorite, null, tint = Color(0xFFFF0000)) }) ; Divider(color = Color(0xFF222222)) }
+                    item { ListItem(headlineContent = { Text("Liked Songs", color = Color.White, fontWeight = FontWeight.Bold) }, supportingContent = { Text("${fav.size} songs", color = Color.Gray) }, leadingContent = { Icon(Icons.Default.Favorite, null, tint = MaterialTheme.colorScheme.primary) }) ; Divider(color = Color(0xFF222222)) }
                     items(history.take(20)) { VideoCard(item = it, onClick = { onSongClick(it.videoId) }) }
                 }
             }

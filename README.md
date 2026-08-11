@@ -137,4 +137,16 @@ Preserves position. No permanent storage of URLs (LibraryStore stores only Video
 - No offline download/Cast (DownloadManager-based download exists for videos/audio).
 - Library continue-watching position tracking stores `lastPositionMs` but UI not yet writes position periodically (can add).
 - Build requires JDK 17+ and SDK 35 (CI uses JDK 17; sandbox has JDK 11 only).
-- OTA: hosted via GitHub Releases (see `.github/workflows/release.yml` + `update.json`).
+
+## Themes (working)
+
+6 themes (Dark / AMOLED / YouTube Red / Ocean Blue / Forest Green / Neon Purple) + Dynamic Material You — applied app-wide via `MaterialTheme.colorScheme` (Settings → Appearance → Choose Theme). Theme colors update instantly.
+
+## OTA Updates (real, working)
+
+- `update.json` + APK hosted on GitHub Releases (`release.yml` auto-builds on tag push).
+- App checks `update.json` on every launch.
+- `forceUpdate: true` → full-screen blocking "Update Required" screen; the app cannot be used until the update is installed (downloads with progress, then Install).
+- `forceUpdate: false` → update downloads automatically and installs without asking.
+- Manual check also in Settings → Updates (progress bar + Install button).
+- Hosting: bump `versionCode`/`versionName` in `app/build.gradle.kts` and `update.json`, then `git tag v1.1 && git push origin v1.1`.

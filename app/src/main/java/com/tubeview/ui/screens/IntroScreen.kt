@@ -37,7 +37,7 @@ fun IntroScreen(onFinish: () -> Unit) {
 
     Box(
         modifier = Modifier.fillMaxSize().background(
-            Brush.verticalGradient(colors = listOf(Color(0xFF0F0F0F), Color(0xFF1A0A0A), Color(0xFF0F0F0F)))
+            Brush.verticalGradient(colors = listOf(MaterialTheme.colorScheme.background, Color(0xFF1A0A0A), MaterialTheme.colorScheme.background))
         ),
         contentAlignment = Alignment.Center
     ) {
@@ -45,21 +45,21 @@ fun IntroScreen(onFinish: () -> Unit) {
             // Logo with pulse
             Box(
                 modifier = Modifier.size(96.dp).scale(pulse).clip(RoundedCornerShape(24.dp))
-                    .background(Brush.linearGradient(colors = listOf(Color(0xFFFF0000), Color(0xFFCC0000)))),
+                    .background(Brush.linearGradient(colors = listOf(MaterialTheme.colorScheme.primary, Color(0xFFCC0000)))),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(Icons.Default.PlayArrow, contentDescription = null, tint = Color.White, modifier = Modifier.size(52.dp))
             }
             Spacer(Modifier.height(20.dp))
             Text("TubeView", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 32.sp, letterSpacing = 1.sp)
-            Text("PREMIUM", color = Color(0xFFFF0000), fontWeight = FontWeight.Bold, fontSize = 12.sp, letterSpacing = 4.sp)
+            Text("PREMIUM", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold, fontSize = 12.sp, letterSpacing = 4.sp)
             Spacer(Modifier.height(8.dp))
             Text("Videos • Music • Everything", color = Color.Gray, fontSize = 13.sp)
             Spacer(Modifier.height(36.dp))
             // Developer
             Surface(color = Color.White.copy(alpha = 0.08f), shape = RoundedCornerShape(20.dp)) {
                 Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(28.dp).clip(CircleShape).background(Color(0xFFFF0000)), contentAlignment = Alignment.Center) {
+                    Box(Modifier.size(28.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary), contentAlignment = Alignment.Center) {
                         Text("D", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
                     }
                     Spacer(Modifier.width(8.dp))
@@ -70,7 +70,7 @@ fun IntroScreen(onFinish: () -> Unit) {
                 }
             }
             Spacer(Modifier.height(32.dp))
-            CircularProgressIndicator(color = Color(0xFFFF0000), strokeWidth = 2.dp, modifier = Modifier.size(24.dp))
+            CircularProgressIndicator(color = MaterialTheme.colorScheme.primary, strokeWidth = 2.dp, modifier = Modifier.size(24.dp))
             Spacer(Modifier.height(12.dp))
             Text("Loading premium experience...", color = Color.Gray, fontSize = 11.sp)
         }

@@ -33,7 +33,7 @@ fun TubeViewTopBarWithSwitcher(
         Row(
             modifier = Modifier.clip(RoundedCornerShape(20.dp))
                 .clickable { expanded = true }
-                .background(Color(0xFF212121).copy(alpha = 0.6f))
+                .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.6f))
                 .padding(horizontal = 12.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -50,7 +50,7 @@ fun TubeViewTopBarWithSwitcher(
             DropdownMenu(
                 expanded = expanded,
                 onDismissRequest = { expanded = false },
-                modifier = Modifier.background(Color(0xFF212121))
+                modifier = Modifier.background(MaterialTheme.colorScheme.surface)
             ) {
                 // Premium small popup
                 Column(Modifier.padding(8.dp)) {
@@ -58,13 +58,13 @@ fun TubeViewTopBarWithSwitcher(
                     DropdownMenuItem(
                         text = {
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Icon(Icons.Default.OndemandVideo, null, tint = if (currentMode == AppMode.VIDEO) Color(0xFFFF0000) else Color.White, modifier = Modifier.size(20.dp))
+                                Icon(Icons.Default.OndemandVideo, null, tint = if (currentMode == AppMode.VIDEO) MaterialTheme.colorScheme.primary else Color.White, modifier = Modifier.size(20.dp))
                                 Spacer(Modifier.width(10.dp))
                                 Column {
                                     Text("TubeView", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
                                     Text("Videos • Gaming, Vlogs, Tech", color = Color.Gray, fontSize = 11.sp)
                                 }
-                                if (currentMode == AppMode.VIDEO) { Spacer(Modifier.width(16.dp)); Icon(Icons.Default.Check, null, tint = Color(0xFFFF0000), modifier = Modifier.size(18.dp)) }
+                                if (currentMode == AppMode.VIDEO) { Spacer(Modifier.width(16.dp)); Icon(Icons.Default.Check, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp)) }
                             }
                         },
                         onClick = { onModeChange(AppMode.VIDEO); expanded = false },
@@ -73,17 +73,17 @@ fun TubeViewTopBarWithSwitcher(
                     DropdownMenuItem(
                         text = {
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Icon(Icons.Default.MusicNote, null, tint = if (currentMode == AppMode.MUSIC) Color(0xFFFF0000) else Color.White, modifier = Modifier.size(20.dp))
+                                Icon(Icons.Default.MusicNote, null, tint = if (currentMode == AppMode.MUSIC) MaterialTheme.colorScheme.primary else Color.White, modifier = Modifier.size(20.dp))
                                 Spacer(Modifier.width(10.dp))
                                 Column {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         Text("TubeMusic", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
                                         Spacer(Modifier.width(6.dp))
-                                        Surface(color = Color(0xFFFF0000), shape = RoundedCornerShape(4.dp)) { Text("PREMIUM", color = Color.White, fontSize = 8.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)) }
+                                        Surface(color = MaterialTheme.colorScheme.primary, shape = RoundedCornerShape(4.dp)) { Text("PREMIUM", color = Color.White, fontSize = 8.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)) }
                                     }
                                     Text("Music • Songs, Playlists, Library", color = Color.Gray, fontSize = 11.sp)
                                 }
-                                if (currentMode == AppMode.MUSIC) { Spacer(Modifier.width(16.dp)); Icon(Icons.Default.Check, null, tint = Color(0xFFFF0000), modifier = Modifier.size(18.dp)) }
+                                if (currentMode == AppMode.MUSIC) { Spacer(Modifier.width(16.dp)); Icon(Icons.Default.Check, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp)) }
                             }
                         },
                         onClick = { onModeChange(AppMode.MUSIC); expanded = false },

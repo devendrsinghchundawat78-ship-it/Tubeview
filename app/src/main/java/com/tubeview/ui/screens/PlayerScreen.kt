@@ -67,7 +67,7 @@ fun PlayerScreen(
 
     // Quality bottom sheet
     if (showQualitySheet && uiState.streamInfo != null) {
-        ModalBottomSheet(onDismissRequest = { showQualitySheet = false }, containerColor = Color(0xFF212121)) {
+        ModalBottomSheet(onDismissRequest = { showQualitySheet = false }, containerColor = MaterialTheme.colorScheme.surface) {
             Column(Modifier.padding(16.dp)) {
                 Text("Quality", color = Color.White, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.height(12.dp))
@@ -92,7 +92,7 @@ fun PlayerScreen(
                             selected = playbackSpeed == s,
                             onClick = { playbackSpeed = s; viewModel.playerManager.exoPlayer.setPlaybackSpeed(s) },
                             label = { Text(if (s == 1f) "Normal" else "${s}x") },
-                            colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Color.White, selectedLabelColor = Color.Black, containerColor = Color(0xFF303030), labelColor = Color.White)
+                            colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Color.White, selectedLabelColor = Color.Black, containerColor = MaterialTheme.colorScheme.surfaceVariant, labelColor = Color.White)
                         )
                     }
                 }
@@ -105,7 +105,7 @@ fun PlayerScreen(
     if (showDownloadSheet && uiState.streamInfo != null) {
         val videoOptions = remember(uiState.streamInfo) { downloadManager.getVideoOptions(uiState.streamInfo!!) }
         val audioOptions = remember(uiState.streamInfo) { downloadManager.getAudioOptions(uiState.streamInfo!!) }
-        ModalBottomSheet(onDismissRequest = { showDownloadSheet = false }, containerColor = Color(0xFF212121)) {
+        ModalBottomSheet(onDismissRequest = { showDownloadSheet = false }, containerColor = MaterialTheme.colorScheme.surface) {
             Column(Modifier.padding(16.dp).verticalScroll(rememberScrollState())) {
                 Text("Download", color = Color.White, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 Text("Video + audio combined • Audio only also available", color = Color.Gray, fontSize = 12.sp)
@@ -147,7 +147,7 @@ fun PlayerScreen(
                             }.padding(vertical = 10.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Icon(Icons.Default.MusicNote, null, tint = Color(0xFFFF0000), modifier = Modifier.size(20.dp))
+                            Icon(Icons.Default.MusicNote, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
                             Spacer(Modifier.width(12.dp))
                             Column(Modifier.weight(1f)) {
                                 Text(opt.label, color = Color.White, fontSize = 13.sp)
@@ -163,7 +163,7 @@ fun PlayerScreen(
         }
     }
 
-    Column(modifier = Modifier.fillMaxSize().background(Color(0xFF0F0F0F))) {
+    Column(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         // Video player area - YouTube style black
         Box(
             modifier = Modifier.fillMaxWidth()
@@ -249,7 +249,7 @@ fun PlayerScreen(
 
             Column(
                 Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState())
-                    .background(Color(0xFF0F0F0F))
+                    .background(MaterialTheme.colorScheme.background)
             ) {
                 // Title + views + date - YouTube style
                 Column(Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
@@ -261,7 +261,7 @@ fun PlayerScreen(
                             color = Color.Gray, fontSize = 12.sp
                         )
                         Spacer(Modifier.width(6.dp))
-                        Surface(color = Color(0xFF303030), shape = RoundedCornerShape(4.dp)) { Text(uiState.selectedQuality, color = Color.White, fontSize = 11.sp, modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)) }
+                        Surface(color = MaterialTheme.colorScheme.surfaceVariant, shape = RoundedCornerShape(4.dp)) { Text(uiState.selectedQuality, color = Color.White, fontSize = 11.sp, modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)) }
                     }
                 }
 
@@ -281,7 +281,7 @@ fun PlayerScreen(
                             onValueChange = { isDragging = true; sliderPos = it },
                             onValueChangeFinished = { pm.seekTo((sliderPos * dur).toLong()); isDragging = false },
                             modifier = Modifier.weight(1f),
-                            colors = SliderDefaults.colors(activeTrackColor = Color(0xFFFF0000), inactiveTrackColor = Color(0xFF555555), thumbColor = Color(0xFFFF0000))
+                            colors = SliderDefaults.colors(activeTrackColor = MaterialTheme.colorScheme.primary, inactiveTrackColor = Color(0xFF555555), thumbColor = MaterialTheme.colorScheme.primary)
                         )
                         Text(formatMs(dur), color = Color.White, fontSize = 12.sp)
                     }
@@ -291,7 +291,7 @@ fun PlayerScreen(
 
                 // Channel row - YouTube style
                 Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(36.dp).clip(CircleShape).background(Color(0xFF303030)), contentAlignment = Alignment.Center) {
+                    Box(Modifier.size(36.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) {
                         Text((uiState.streamInfo?.author?.firstOrNull()?.toString() ?: "T").uppercase(), color = Color.White, fontWeight = FontWeight.Bold)
                     }
                     Spacer(Modifier.width(10.dp))
@@ -301,7 +301,7 @@ fun PlayerScreen(
                     }
                     Button(
                         onClick = { isSubscribed = !isSubscribed },
-                        colors = ButtonDefaults.buttonColors(containerColor = if (isSubscribed) Color(0xFF303030) else Color.White, contentColor = if (isSubscribed) Color.White else Color.Black),
+                        colors = ButtonDefaults.buttonColors(containerColor = if (isSubscribed) MaterialTheme.colorScheme.surfaceVariant else Color.White, contentColor = if (isSubscribed) Color.White else Color.Black),
                         shape = RoundedCornerShape(20.dp),
                         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp)
                     ) { Text(if (isSubscribed) "Subscribed" else "Subscribe", fontWeight = FontWeight.Bold, fontSize = 13.sp) }
@@ -321,7 +321,7 @@ fun PlayerScreen(
                 // Description box - YouTube style
                 Surface(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp).clip(RoundedCornerShape(12.dp)).clickable { descExpanded = !descExpanded },
-                    color = Color(0xFF212121)
+                    color = MaterialTheme.colorScheme.surface
                 ) {
                     Column(Modifier.padding(12.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -341,9 +341,9 @@ fun PlayerScreen(
 
                 // Quality / Speed quick row
                 Row(Modifier.padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    AssistChip(onClick = { showQualitySheet = true }, label = { Text("${uiState.selectedQuality} • ${playbackSpeed}x") }, leadingIcon = { Icon(Icons.Default.Settings, null, modifier = Modifier.size(16.dp)) }, colors = AssistChipDefaults.assistChipColors(containerColor = Color(0xFF303030), labelColor = Color.White, leadingIconContentColor = Color.White))
-                    AssistChip(onClick = { pm.seekBack(15000) }, label = { Text("15s back") }, colors = AssistChipDefaults.assistChipColors(containerColor = Color(0xFF303030), labelColor = Color.White))
-                    AssistChip(onClick = { /* theatre mode - just toggle fullscreen hint */ isFullscreen = true }, label = { Text("Theatre") }, leadingIcon = { Icon(Icons.Default.Crop169, null, modifier = Modifier.size(16.dp)) }, colors = AssistChipDefaults.assistChipColors(containerColor = Color(0xFF303030), labelColor = Color.White, leadingIconContentColor = Color.White))
+                    AssistChip(onClick = { showQualitySheet = true }, label = { Text("${uiState.selectedQuality} • ${playbackSpeed}x") }, leadingIcon = { Icon(Icons.Default.Settings, null, modifier = Modifier.size(16.dp)) }, colors = AssistChipDefaults.assistChipColors(containerColor = MaterialTheme.colorScheme.surfaceVariant, labelColor = Color.White, leadingIconContentColor = Color.White))
+                    AssistChip(onClick = { pm.seekBack(15000) }, label = { Text("15s back") }, colors = AssistChipDefaults.assistChipColors(containerColor = MaterialTheme.colorScheme.surfaceVariant, labelColor = Color.White))
+                    AssistChip(onClick = { /* theatre mode - just toggle fullscreen hint */ isFullscreen = true }, label = { Text("Theatre") }, leadingIcon = { Icon(Icons.Default.Crop169, null, modifier = Modifier.size(16.dp)) }, colors = AssistChipDefaults.assistChipColors(containerColor = MaterialTheme.colorScheme.surfaceVariant, labelColor = Color.White, leadingIconContentColor = Color.White))
                 }
 
                 if (uiState.error != null && uiState.streamInfo != null) {
@@ -366,7 +366,7 @@ fun PlayerScreen(
                         Text("1.2K", color = Color.Gray, fontSize = 13.sp)
                     }
                     Spacer(Modifier.height(8.dp))
-                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.clip(RoundedCornerShape(20.dp)).background(Color(0xFF212121)).fillMaxWidth().padding(10.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.clip(RoundedCornerShape(20.dp)).background(MaterialTheme.colorScheme.surface).fillMaxWidth().padding(10.dp)) {
                         Box(Modifier.size(24.dp).clip(CircleShape).background(Color(0xFF555555)))
                         Spacer(Modifier.width(8.dp))
                         Text("Add a comment...", color = Color.Gray, fontSize = 13.sp)
@@ -404,7 +404,7 @@ fun PlayerScreen(
 private fun ActionChip(icon: ImageVector, label: String, selected: Boolean = false, onClick: () -> Unit) {
     Surface(
         shape = RoundedCornerShape(20.dp),
-        color = if (selected) Color.White else Color(0xFF303030),
+        color = if (selected) Color.White else MaterialTheme.colorScheme.surfaceVariant,
         modifier = Modifier.clickable(onClick = onClick)
     ) {
         Row(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {

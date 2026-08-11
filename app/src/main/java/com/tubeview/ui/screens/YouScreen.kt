@@ -44,18 +44,18 @@ fun YouScreen(
     val isLoggedIn by accountStore.isLoggedInFlow().collectAsState(initial = false)
 
     Scaffold(
-        topBar = { TopAppBar(title = { Text("You", color = Color.White) }, colors = TopAppBarDefaults.topAppBarColors(containerColor = Color(0xFF0F0F0F))) },
-        containerColor = Color(0xFF0F0F0F)
+        topBar = { TopAppBar(title = { Text("You", color = Color.White) }, colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background)) },
+        containerColor = MaterialTheme.colorScheme.background
     ) { padding ->
         Column(
             Modifier.padding(padding).fillMaxSize().padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             // Profile header
-            Surface(color = Color(0xFF212121), shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth()) {
+            Surface(color = MaterialTheme.colorScheme.surface, shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth()) {
                 Row(Modifier.padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
                     Box(
-                        Modifier.size(56.dp).clip(CircleShape).background(if (isLoggedIn) Color(0xFFFF0000) else Color(0xFF303030)),
+                        Modifier.size(56.dp).clip(CircleShape).background(if (isLoggedIn) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
@@ -95,7 +95,7 @@ fun YouScreen(
                     }
                 },
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = if (isLoggedIn) Color(0xFF303030) else Color.White,
+                    containerColor = if (isLoggedIn) MaterialTheme.colorScheme.surfaceVariant else Color.White,
                     contentColor = if (isLoggedIn) Color.White else Color.Black
                 ),
                 shape = RoundedCornerShape(24.dp),
@@ -108,7 +108,7 @@ fun YouScreen(
 
             // Quick access
             Text("Library", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-            Surface(color = Color(0xFF212121), shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
+            Surface(color = MaterialTheme.colorScheme.surface, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(4.dp)) {
                     YouRow(icon = Icons.Default.History, label = "History", onClick = onHistory)
                     YouRow(icon = Icons.Default.Favorite, label = "Favorites", onClick = onFavorites)
@@ -117,7 +117,7 @@ fun YouScreen(
             }
 
             Text("Other", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-            Surface(color = Color(0xFF212121), shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
+            Surface(color = MaterialTheme.colorScheme.surface, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(4.dp)) {
                     YouRow(icon = Icons.Default.Settings, label = "Settings", onClick = onSettings)
                 }
@@ -132,7 +132,7 @@ private fun YouRow(icon: androidx.compose.ui.graphics.vector.ImageVector, label:
         Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable(onClick = onClick).padding(14.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Icon(icon, contentDescription = null, tint = Color(0xFFFF0000), modifier = Modifier.size(22.dp))
+        Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(22.dp))
         Spacer(Modifier.width(14.dp))
         Text(label, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
         Icon(Icons.Default.ChevronRight, contentDescription = null, tint = Color.Gray, modifier = Modifier.size(18.dp))

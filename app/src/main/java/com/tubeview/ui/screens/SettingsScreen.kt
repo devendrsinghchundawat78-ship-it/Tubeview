@@ -46,6 +46,10 @@ fun SettingsScreen(
 
     var checking by remember { mutableStateOf(false) }
     var updateMsg by remember { mutableStateOf<String?>(null) }
+    var downloadingUpdate by remember { mutableStateOf(false) }
+    var updateProgress by remember { mutableStateOf(0) }
+    var updateReady by remember { mutableStateOf(false) }
+    var updateInfo by remember { mutableStateOf<com.tubeview.data.ota.UpdateInfo?>(null) }
 
     var crashLog by remember { mutableStateOf(CrashHandler.getCrashLog(context)) }
     var showCrashDialog by remember { mutableStateOf(false) }
@@ -55,14 +59,14 @@ fun SettingsScreen(
     val versionCode = if (android.os.Build.VERSION.SDK_INT >= 28) (pkgInfo?.longVersionCode?.toInt() ?: 1) else (pkgInfo?.versionCode ?: 1)
 
     Scaffold(
-        topBar = { TopAppBar(title = { Text("Settings", color = Color.White) }, colors = TopAppBarDefaults.topAppBarColors(containerColor = Color(0xFF0F0F0F))) },
-        containerColor = Color(0xFF0F0F0F)
+        topBar = { TopAppBar(title = { Text("Settings", color = Color.White) }, colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background)) },
+        containerColor = MaterialTheme.colorScheme.background
     ) { padding ->
         Column(Modifier.padding(padding).verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             // App info
-            Surface(color = Color(0xFF212121), shape = RoundedCornerShape(16.dp)) {
+            Surface(color = MaterialTheme.colorScheme.surface, shape = RoundedCornerShape(16.dp)) {
                 Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(48.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xFFFF0000)), contentAlignment = Alignment.Center) {
+                    Box(Modifier.size(48.dp).clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.primary), contentAlignment = Alignment.Center) {
                         Text("T", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 22.sp)
                     }
                     Spacer(Modifier.width(12.dp))
@@ -75,7 +79,7 @@ fun SettingsScreen(
 
             // Account (YouTube login)
             Text("Account", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-            Surface(color = Color(0xFF212121), shape = RoundedCornerShape(16.dp)) {
+            Surface(color = MaterialTheme.colorScheme.surface, shape = RoundedCornerShape(16.dp)) {
                 Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                     Icon(
                         if (isLoggedIn) Icons.Default.AccountCircle else Icons.Default.Person,
@@ -119,7 +123,7 @@ fun SettingsScreen(
 
             // Diagnostics / crash log
             Text("Diagnostics", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-            Surface(color = Color(0xFF212121), shape = RoundedCornerShape(16.dp)) {
+            Surface(color = MaterialTheme.colorScheme.surface, shape = RoundedCornerShape(16.dp)) {
                 Column(Modifier.padding(12.dp)) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
@@ -133,7 +137,7 @@ fun SettingsScreen(
                         if (crashLog != null) {
                             Button(
                                 onClick = { showCrashDialog = true },
-                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF303030), contentColor = Color.White),
+                                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.surfaceVariant, contentColor = Color.White),
                                 shape = RoundedCornerShape(16.dp),
                                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
                             ) { Text("View", fontSize = 12.sp) }
@@ -155,14 +159,14 @@ fun SettingsScreen(
 
             // Dynamic theme section
             Text("Appearance", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-            Surface(color = Color(0xFF212121), shape = RoundedCornerShape(16.dp)) {
+            Surface(color = MaterialTheme.colorScheme.surface, shape = RoundedCornerShape(16.dp)) {
                 Column(Modifier.padding(12.dp)) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
                             Text("Dynamic Theme (Material You)", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                             Text("Use system wallpaper colors (Android 12+)", color = Color.Gray, fontSize = 11.sp)
                         }
-                        Switch(checked = dynamicEnabled, onCheckedChange = { scope.launch { themeStore.setDynamic(it) } }, colors = SwitchDefaults.colors(checkedThumbColor = Color.White, checkedTrackColor = Color(0xFFFF0000)))
+                        Switch(checked = dynamicEnabled, onCheckedChange = { scope.launch { themeStore.setDynamic(it) } }, colors = SwitchDefaults.colors(checkedThumbColor = Color.White, checkedTrackColor = MaterialTheme.colorScheme.primary))
                     }
                     Divider(color = Color(0xFF333333), modifier = Modifier.padding(vertical = 10.dp))
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -170,14 +174,14 @@ fun SettingsScreen(
                             Text("Video Dynamic Theme", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                             Text("Tint theme with video thumbnail color while playing", color = Color.Gray, fontSize = 11.sp)
                         }
-                        Switch(checked = videoDynamicEnabled, onCheckedChange = { scope.launch { themeStore.setVideoDynamic(it) } }, colors = SwitchDefaults.colors(checkedThumbColor = Color.White, checkedTrackColor = Color(0xFFFF0000)))
+                        Switch(checked = videoDynamicEnabled, onCheckedChange = { scope.launch { themeStore.setVideoDynamic(it) } }, colors = SwitchDefaults.colors(checkedThumbColor = Color.White, checkedTrackColor = MaterialTheme.colorScheme.primary))
                     }
                 }
             }
 
             // Theme options
             Text("Choose Theme", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-            Surface(color = Color(0xFF212121), shape = RoundedCornerShape(16.dp)) {
+            Surface(color = MaterialTheme.colorScheme.surface, shape = RoundedCornerShape(16.dp)) {
                 Column(Modifier.padding(8.dp)) {
                     for (theme in AppTheme.values()) {
                         Row(
@@ -185,7 +189,7 @@ fun SettingsScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             val previewColor = when (theme) {
-                                AppTheme.Dark -> Color(0xFF0F0F0F)
+                                AppTheme.Dark -> MaterialTheme.colorScheme.background
                                 AppTheme.Amoled -> Color.Black
                                 AppTheme.Red -> Color(0xFFE50914)
                                 AppTheme.Blue -> Color(0xFF1E88E5)
@@ -201,40 +205,90 @@ fun SettingsScreen(
                 }
             }
 
-            // OTA Update
+            // OTA Update — fully working: check → auto-download with progress → install
             Text("Updates", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-            Surface(color = Color(0xFF212121), shape = RoundedCornerShape(16.dp)) {
+            Surface(color = MaterialTheme.colorScheme.surface, shape = RoundedCornerShape(16.dp)) {
                 Column(Modifier.padding(12.dp)) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
                             Text("OTA Updates", color = Color.White, fontWeight = FontWeight.SemiBold)
-                            Text("Check and install updates without Play Store", color = Color.Gray, fontSize = 11.sp)
+                            Text(
+                                when {
+                                    downloadingUpdate -> "Downloading update… $updateProgress%"
+                                    updateReady -> "Update ready — tap Install"
+                                    updateInfo != null -> "Update ${updateInfo?.versionName} available (${if (updateInfo?.forceUpdate == true) "force" else "optional"})"
+                                    else -> "Check for updates & auto-install"
+                                },
+                                color = Color.Gray, fontSize = 11.sp
+                            )
                         }
-                        Button(
-                            onClick = {
-                                checking = true; updateMsg = null
-                                scope.launch {
-                                    val res = updateManager.checkForUpdate(versionCode)
-                                    checking = false
-                                    res.onSuccess { info ->
-                                        updateMsg = if (info != null) "Update available: ${info.versionName}\n${info.changelog}" else "Already on latest version"
-                                    }.onFailure { updateMsg = "Check failed: ${it.message}" }
-                                }
-                            },
-                            colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color.Black),
-                            shape = RoundedCornerShape(20.dp)
-                        ) {
-                            if (checking) CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp) else Text("Check", fontSize = 12.sp)
+                        when {
+                            downloadingUpdate -> CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp, color = Color.White)
+                            updateReady -> Button(
+                                onClick = {
+                                    if (updateManager.canInstallUnknownApps()) {
+                                        if (updateManager.installApk()) {
+                                            updateReady = false
+                                            updateMsg = "Install prompt opened — confirm to complete update."
+                                        } else updateMsg = "Install failed. Check storage."
+                                    } else {
+                                        updateManager.requestInstallPermission()
+                                        updateMsg = "Please allow 'Install unknown apps' for TubeView, then tap Install."
+                                    }
+                                },
+                                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary, contentColor = Color.White),
+                                shape = RoundedCornerShape(20.dp)
+                            ) { Text("Install", fontSize = 12.sp) }
+                            else -> Button(
+                                onClick = {
+                                    checking = true; updateMsg = null; updateInfo = null; updateReady = false
+                                    scope.launch {
+                                        val res = updateManager.checkForUpdate(versionCode)
+                                        checking = false
+                                        res.onSuccess { info ->
+                                            if (info != null) {
+                                                updateInfo = info
+                                                updateMsg = "Downloading ${info.versionName}…"
+                                                downloadingUpdate = true
+                                                updateProgress = 0
+                                                val dl = updateManager.downloadApk(info.apkUrl) { p -> updateProgress = p }
+                                                downloadingUpdate = false
+                                                dl.onSuccess {
+                                                    updateReady = true
+                                                    updateMsg = "Download complete."
+                                                }.onFailure { updateMsg = "Download failed: ${it.message}" }
+                                            } else {
+                                                updateMsg = "Already on the latest version ✓"
+                                            }
+                                        }.onFailure { updateMsg = "Check failed: ${it.message}" }
+                                    }
+                                },
+                                colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color.Black),
+                                shape = RoundedCornerShape(20.dp)
+                            ) { if (checking) CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp) else Text("Check", fontSize = 12.sp) }
                         }
+                    }
+                    if (downloadingUpdate) {
+                        Spacer(Modifier.height(10.dp))
+                        LinearProgressIndicator(
+                            progress = { updateProgress / 100f },
+                            modifier = Modifier.fillMaxWidth().height(5.dp).clip(RoundedCornerShape(3.dp)),
+                            color = MaterialTheme.colorScheme.primary,
+                            trackColor = MaterialTheme.colorScheme.surfaceVariant
+                        )
                     }
                     updateMsg?.let { Text(it, color = Color.Gray, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp)) }
                     Spacer(Modifier.height(8.dp))
-                    Text("Update JSON URL can be changed in UpdateManager.kt → your GitHub releases JSON", color = Color(0xFF666666), fontSize = 10.sp)
+                    Text(
+                        "Host update.json + APK on GitHub Releases (see update.json / release.yml). " +
+                            "Set \"forceUpdate\": true to force every user to update.",
+                        color = Color(0xFF666666), fontSize = 10.sp
+                    )
                 }
             }
 
             // Info
-            Surface(color = Color(0xFF212121), shape = RoundedCornerShape(16.dp)) {
+            Surface(color = MaterialTheme.colorScheme.surface, shape = RoundedCornerShape(16.dp)) {
                 Column(Modifier.padding(12.dp)) {
                     Text("Extraction: NewPipe + InnerTube WEB/ANDROID fallback", color = Color.Gray, fontSize = 11.sp)
                     Text("Player: Media3 ExoPlayer HLS/Progressive/Muxed", color = Color.Gray, fontSize = 11.sp)
@@ -244,7 +298,7 @@ fun SettingsScreen(
             // Connect Developer - Instagram
             Text("Developer", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
             Surface(
-                color = Color(0xFF212121),
+                color = MaterialTheme.colorScheme.surface,
                 shape = RoundedCornerShape(16.dp),
                 modifier = Modifier.clickable {
                     try {
@@ -288,7 +342,7 @@ fun SettingsScreen(
                     showCrashDialog = false
                 }) { Text("Clear", color = Color.Gray) }
             },
-            containerColor = Color(0xFF212121)
+            containerColor = MaterialTheme.colorScheme.surface
         )
     }
 }
