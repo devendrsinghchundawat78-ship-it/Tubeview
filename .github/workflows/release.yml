@@ -2,11 +2,12 @@ name: Build & Release (OTA)
 
 # How OTA works (no Firebase needed):
 # 1. Push a tag like v1.1 → this workflow builds the APK and creates a GitHub Release.
-# 2. The APK is uploaded as a Release asset named "app-debug.apk".
-# 3. update.json (repo root) points to the stable "latest release" URL, so in-app
+# 2. Manual "Run workflow" also works — it derives the tag from app versionName.
+# 3. The APK is uploaded as a Release asset named "app-debug.apk".
+# 4. update.json (repo root) points to the stable "latest release" URL, so in-app
 #    "Check for update" automatically finds the newest APK.
-# 4. Before pushing a new tag, bump versionCode/versionName in update.json and
-#    app/build.gradle.kts so the in-app check actually triggers.
+# 5. Before releasing, bump versionCode/versionName in app/build.gradle.kts and
+#    update.json so the in-app check actually triggers.
 
 on:
   push:
@@ -47,8 +48,23 @@ jobs:
           chmod +x gradlew
           ./gradlew assembleDebug --no-daemon
 
+      # Derive a tag: use the pushed tag if present, else v<versionName> from gradle.
+      - name: Determine release tag
+        id: tag
+        run: |
+          if [[ "${{ github.ref }}" == refs/tags/* ]]; then
+            echo "tag=${GITHUB_REF#refs/tags/}" >> "$GITHUB_OUTPUT"
+          else
+            VER=$(grep 'versionName' app/build.gradle.kts | sed 's/.*"\(.*\)".*/\1/' | head -1)
+            echo "tag=v${VER}" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
+          tag_name: ${{ steps.tag.outputs.tag }}
           files: app/build/outputs/apk/debug/app-debug.apk
           generate_release_notes: true
+          # Safe when the release/tag already exists (e.g. re-run or manual dispatch):
+          update_release_body: true
+          fail_on_unmatched_files: false
