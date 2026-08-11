@@ -5,7 +5,7 @@ Premium dark theme (0xFF0F0F0F) general YouTube video discovery & playback. Not 
 ## Final Architecture
 
 ```
-UI (bottom bar: Home | Shorts | + | Subscriptions | You)
+UI (iOS Liquid Glass bottom bar: Home | Shorts | + | Subscriptions | You — moving glass slider, press-scale, active dot)
  ├── Home (dynamic feed + category chips)
  ├── Shorts (vertical Shorts feed → plays in player)
  ├── Upload (pick video → publish to signed-in channel; web-session flow)
