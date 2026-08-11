@@ -127,7 +127,8 @@ Preserves position. No permanent storage of URLs (LibraryStore stores only Video
 
 ## Remaining Limitations
 
-- Age-restricted / private / paid videos (strict, login-required) may still return `playabilityStatus != OK` → error UI. PoToken (BotGuard WebView) is implemented and resolves most normal videos; handling login-only content would require a YouTube login cookie flow (heavy WebView sign-in), kept out of scope.
+- Age-restricted / private / paid videos generally work now via **YouTube sign-in** (Settings → Account). Videos that even a logged-in browser can't play (region-locked, rentals, live-only) will still show an error UI.
+- Login uses WebView cookie capture (SAPISIDHASH auth). If YouTube changes their sign-in flow, the cookie capture may need updating. Cookies are stored locally in app-private storage.
 - Related videos via `next` may be sparse.
 - Search continuation token parsing heuristic (Innertube structure varies). Infinite scroll is wired; if a next-page token parses empty, it stops cleanly.
 - No offline download/Cast (DownloadManager-based download exists for videos/audio).

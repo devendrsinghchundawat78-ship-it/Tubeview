@@ -26,6 +26,8 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import com.tubeview.data.auth.SessionManager
+import com.tubeview.data.local.AccountStore
 import com.tubeview.data.local.AppMode
 import com.tubeview.data.local.AppModeStore
 import com.tubeview.data.local.ThemeStore
@@ -40,6 +42,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             val themeStore = remember { ThemeStore(applicationContext) }
             val modeStore = remember { AppModeStore(applicationContext) }
+            val accountStore = remember { AccountStore(applicationContext) }
             val appTheme by themeStore.appTheme.collectAsState(initial = com.tubeview.data.local.AppTheme.Dark)
             val dynamicEnabled by themeStore.dynamicEnabled.collectAsState(initial = false)
             val appMode by modeStore.mode.collectAsState(initial = AppMode.VIDEO)
@@ -56,6 +59,11 @@ class MainActivity : ComponentActivity() {
                 val musicTabs = listOf("music_home", "search", "music_library", "settings")
                 val tabs = if (appMode == AppMode.VIDEO) videoTabs else musicTabs
                 var dragOffset by remember { mutableStateOf(0f) }
+
+                // Restore signed-in YouTube session from persisted cookies (if any)
+                LaunchedEffect(Unit) {
+                    SessionManager.update(accountStore.loadCookies())
+                }
 
                 Scaffold(
                     containerColor = Color(0xFF0F0F0F),
@@ -110,9 +118,11 @@ class MainActivity : ComponentActivity() {
                             composable("search") { SearchScreen(onVideoClick = { id ->
                                 if (appMode == AppMode.MUSIC) nav.navigate("music_player/$id") else nav.navigate("player/$id")
                             }, onBack = { nav.popBackStack() }) }
-                            composable("library") { LibraryScreen(onVideoClick = { id -> nav.navigate("player/$id") }) }
+                            composable("library") { LibraryScreen(onVideoClick = { id -> nav.navigate("player/$id") }, onSubscriptionsClick = { nav.navigate("subscriptions") }) }
                             composable("music_library") { MusicLibraryScreen(onSongClick = { id -> nav.navigate("music_player/$id") }) }
-                            composable("settings") { SettingsScreen() }
+                            composable("settings") { SettingsScreen(onLoginClick = { nav.navigate("login") }) }
+                            composable("login") { LoginScreen(onBack = { nav.popBackStack() }, onLoggedIn = { nav.popBackStack() }) }
+                            composable("subscriptions") { SubscriptionsScreen(onVideoClick = { id -> nav.navigate("player/$id") }, onBack = { nav.popBackStack() }) }
                             composable("player/{videoId}", arguments = listOf(navArgument("videoId") { type = NavType.StringType })) { backStack ->
                                 val vid = backStack.arguments?.getString("videoId") ?: return@composable
                                 PlayerScreen(videoId = vid, onBack = { nav.popBackStack() })

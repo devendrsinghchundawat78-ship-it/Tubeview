@@ -78,10 +78,25 @@ app/src/main/java/com/tubeview/data/extractor/potoken/PoTokenProviderImpl.kt
 
 ## 🐛 Remaining Known Limitations (pre-existing, not errors)
 
-- Age-restricted videos with strict restrictions may still fail (needs YouTube login cookie — heavy WebView sign-in, out of scope)
+- Age-restricted videos now work when signed in (Settings → Account). Region-locked / rentals / live-only videos may still fail.
+- Login cookie capture depends on YouTube's WebView sign-in flow staying stable.
 - Library continue-watching position tracking stores `lastPositionMs` but UI doesn't write position periodically yet (can add as a feature)
 - Related videos via `next` may be sparse
 - OTA: workflow ready — user bas tag push kare (`git tag v1.1 && git push --tags`), GitHub Release ban jayega aur update.json latest APK pe point karega
+
+## 🔑 YouTube Channel Login (WebView, no Firebase)
+
+1. **Settings → Account → Sign in** opens a WebView with Google's sign-in page.
+2. After the user signs in, the app detects the `SAPISID` auth cookie, captures all
+   youtube/google cookies, and persists them in DataStore (`AccountStore`).
+3. `SessionManager` injects `SAPISIDHASH` auth + `Cookie` headers into:
+   - InnerTube requests (`InnerTubeClient.post`)
+   - NewPipe extractor requests (`TubeViewDownloader`) → PoToken + age-restricted streams
+4. Signed-in features: **Subscriptions feed** (Library → Subscriptions), personalized feed, age-restricted videos.
+5. Sign out clears cookies (Settings → Account → Sign out).
+6. Session auto-restores on next app launch.
+
+Files: `data/local/AccountStore.kt`, `data/auth/SessionManager.kt`, `data/auth/SapisidAuthHelper.kt`, `ui/screens/LoginScreen.kt`, `ui/screens/SubscriptionsScreen.kt`, changes in `MainActivity` / `SettingsScreen` / `LibraryScreen` / `InnerTubeClient` / `TubeViewDownloader` / `YouTubeRepository`.
 
 ## 📥 Build Instructions (local machine)
 

@@ -25,6 +25,10 @@ object TubeViewDownloader : Downloader() {
             .url(url)
             .method(httpMethod, dataToSend?.let { okhttp3.RequestBody.create(null, it) })
         headers.forEach { (k, v) -> v.forEach { builder.addHeader(k, it) } }
+        // Signed-in session cookies for NewPipe extractor + BotGuard requests
+        com.tubeview.data.auth.SessionManager.cookies?.takeIf { it.isNotBlank() }?.let {
+            builder.addHeader("Cookie", it)
+        }
         val resp = client.newCall(builder.build()).execute()
         val body = resp.body?.string() ?: ""
         return Response(resp.code, body, resp.headers.toMultimap(), body, resp.request.url.toString())

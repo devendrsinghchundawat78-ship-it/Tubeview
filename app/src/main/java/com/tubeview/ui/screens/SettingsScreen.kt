@@ -20,6 +20,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.tubeview.data.auth.SessionManager
+import com.tubeview.data.local.AccountStore
 import com.tubeview.data.local.AppTheme
 import com.tubeview.data.local.ThemeStore
 import com.tubeview.data.ota.UpdateManager
@@ -27,11 +29,15 @@ import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SettingsScreen() {
+fun SettingsScreen(
+    onLoginClick: () -> Unit = {}
+) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val themeStore = remember { ThemeStore(context) }
     val updateManager = remember { UpdateManager(context) }
+    val accountStore = remember { AccountStore(context) }
+    val isLoggedIn by accountStore.isLoggedInFlow().collectAsState(initial = false)
 
     val dynamicEnabled by themeStore.dynamicEnabled.collectAsState(initial = false)
     val videoDynamicEnabled by themeStore.videoDynamicEnabled.collectAsState(initial = true)
@@ -59,6 +65,50 @@ fun SettingsScreen() {
                     Column(Modifier.weight(1f)) {
                         Text("TubeView v$versionName ($versionCode)", color = Color.White, fontWeight = FontWeight.Bold)
                         Text("Standalone YouTube video app", color = Color.Gray, fontSize = 12.sp)
+                    }
+                }
+            }
+
+            // Account (YouTube login)
+            Text("Account", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+            Surface(color = Color(0xFF212121), shape = RoundedCornerShape(16.dp)) {
+                Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        if (isLoggedIn) Icons.Default.AccountCircle else Icons.Default.Person,
+                        contentDescription = null,
+                        tint = Color.White,
+                        modifier = Modifier.size(40.dp)
+                    )
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            if (isLoggedIn) "Signed in to YouTube" else "Not signed in",
+                            color = Color.White,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 14.sp
+                        )
+                        Text(
+                            if (isLoggedIn) "Subscriptions & age-restricted videos unlocked" else "Sign in to get subscriptions, history sync & age-restricted videos",
+                            color = Color.Gray,
+                            fontSize = 11.sp
+                        )
+                    }
+                    Spacer(Modifier.width(8.dp))
+                    Button(
+                        onClick = {
+                            if (isLoggedIn) {
+                                scope.launch {
+                                    accountStore.clear()
+                                    SessionManager.clear()
+                                }
+                            } else {
+                                onLoginClick()
+                            }
+                        },
+                        colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color.Black),
+                        shape = RoundedCornerShape(20.dp)
+                    ) {
+                        Text(if (isLoggedIn) "Sign out" else "Sign in", fontSize = 12.sp)
                     }
                 }
             }

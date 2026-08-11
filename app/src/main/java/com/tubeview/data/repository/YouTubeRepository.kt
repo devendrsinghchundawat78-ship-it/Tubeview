@@ -59,4 +59,12 @@ class YouTubeRepository {
     suspend fun resolveStream(videoId: String) = withContext(Dispatchers.IO) {
         StreamResolver.resolve(videoId)
     }
+
+    /** Signed-in subscriptions feed (browseId FEsubscriptions). Requires login. */
+    suspend fun getSubscriptions(): Result<List<VideoItem>> = withContext(Dispatchers.IO) {
+        try {
+            val j = InnerTubeClient.browse("FEsubscriptions")
+            Result.success(YouTubeParser.parseBrowseVideos(j).filter { it.thumbnailUrl.isNotBlank() })
+        } catch (e: Exception) { Result.failure(e) }
+    }
 }

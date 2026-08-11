@@ -69,6 +69,9 @@ object InnerTubeClient {
             header("Origin", "https://www.youtube.com")
             header("Referer", "https://www.youtube.com/")
             visitorData?.let { header("X-Goog-Visitor-Id", it) }
+            // Signed-in account: SAPISIDHASH auth + cookies (personalized feed, subscriptions,
+            // age-restricted videos)
+            com.tubeview.data.auth.SessionManager.authHeaders().forEach { (k, v) -> header(k, v) }
             setBody(body)
             parameter("prettyPrint", false)
         }
