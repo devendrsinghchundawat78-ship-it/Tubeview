@@ -1,19 +1,23 @@
 package com.tubeview.service
 
-import android.app.Notification
-import android.app.PendingIntent
 import android.content.Intent
-import androidx.media3.common.AudioAttributes
-import androidx.media3.common.C
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
-import com.tubeview.MainActivity
+import com.tubeview.player.GlobalPlayer
 
 /**
- * Background playback service - YouTube style.
- * Keeps ExoPlayer running when app is in background / screen off.
- * Used for both video audio and pure music mode.
+ * Foreground media service for background playback (YouTube-style).
+ *
+ * It does NOT own a player — it wraps the app-wide [GlobalPlayer] ExoPlayer,
+ * so audio keeps playing when the app is backgrounded or the screen is off,
+ * with a media notification and lock-screen controls (handled automatically
+ * by Media3's MediaSessionService).
+ *
+ * Lifecycle:
+ *  - Started by [GlobalPlayer.start] when a video begins playing
+ *  - Media3 auto-shows the notification and keeps the service foreground
+ *  - Stopped by [GlobalPlayer.stop] when the user closes the mini player
  */
 class MusicService : MediaSessionService() {
 
@@ -22,15 +26,8 @@ class MusicService : MediaSessionService() {
 
     override fun onCreate() {
         super.onCreate()
-        player = ExoPlayer.Builder(this).build().apply {
-            setAudioAttributes(
-                AudioAttributes.Builder()
-                    .setUsage(C.USAGE_MEDIA)
-                    .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
-                    .build(), true
-            )
-            setHandleAudioBecomingNoisy(true)
-        }
+        // Use the shared app-wide player (single ExoPlayer owner).
+        player = GlobalPlayer.playerManager().exoPlayer
         mediaSession = MediaSession.Builder(this, player!!).build()
     }
 
@@ -38,21 +35,13 @@ class MusicService : MediaSessionService() {
 
     override fun onTaskRemoved(rootIntent: Intent?) {
         // Keep playing in background like YouTube Premium
-        // Don't stop when swiped away
+        // (don't stop when the app is swiped away)
     }
 
     override fun onDestroy() {
-        mediaSession?.run { player.release(); release() }
+        mediaSession?.run { release() }
         mediaSession = null
         player = null
         super.onDestroy()
-    }
-
-    // Optional: show notification with pending intent to reopen app
-    private fun buildNotification(): Notification {
-        val intent = Intent(this, MainActivity::class.java)
-        val pi = PendingIntent.getActivity(this, 0, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-        // MediaSession will handle notification via MediaSessionService
-        return Notification.Builder(this, "music").setContentIntent(pi).build()
     }
 }

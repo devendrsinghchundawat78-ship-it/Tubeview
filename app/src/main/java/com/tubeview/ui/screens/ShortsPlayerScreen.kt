@@ -3,8 +3,8 @@ package com.tubeview.ui.screens
 import android.content.Intent
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.pager.VerticalPager
 import androidx.compose.foundation.pager.rememberPagerState
@@ -19,8 +19,8 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -35,12 +35,12 @@ import com.tubeview.model.VideoItem
 import com.tubeview.player.PlayerManager
 
 /**
- * Full-screen Shorts player with an Instagram-Reels-style UI:
- *  - vertical swipe (up = next, down = previous)
- *  - right rail: gradient-ring avatar + follow, like ♥ (count), comment (count),
- *    share, more — icons with counts, no labels
- *  - bottom: username (bold), caption, animated "original sound" row
- *  - tap video toggles play/pause, double-tap right/left not used (swipe nav)
+ * Full-screen YouTube-Shorts-style player (NOT Instagram style):
+ *  - vertical swipe up = next, down = previous
+ *  - YouTube gestures: tap = play/pause, DOUBLE-TAP = like, long-press = pause
+ *  - right rail: channel avatar + red Subscribe (+) button, THUMBS-UP like (count),
+ *    dislike, comment (count), share, more
+ *  - bottom: channel name, title, "Original sound" chip
  */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
@@ -84,7 +84,7 @@ fun ShortsPlayerScreen(
                 val pagerState = rememberPagerState(initialPage = startIndex) { videos.size }
 
                 VerticalPager(state = pagerState, modifier = Modifier.fillMaxSize()) { page ->
-                    ReelsPage(
+                    ShortPage(
                         item = videos[page],
                         active = pagerState.settledPage == page,
                         onBack = onBack,
@@ -105,7 +105,7 @@ fun ShortsPlayerScreen(
 }
 
 @Composable
-private fun ReelsPage(
+private fun ShortPage(
     item: VideoItem,
     active: Boolean,
     onBack: () -> Unit,
@@ -118,8 +118,9 @@ private fun ReelsPage(
     var isMuted by remember { mutableStateOf(false) }
     var isLiked by remember { mutableStateOf(false) }
     var isDisliked by remember { mutableStateOf(false) }
-    var isFollowing by remember { mutableStateOf(false) }
+    var isSubscribed by remember { mutableStateOf(false) }
     var isPlaying by remember { mutableStateOf(false) }
+    var likeBurst by remember { mutableStateOf(false) }
     val likeCount = remember(item.videoId) { (item.videoId.hashCode().toLong() and 0xFFFF) % 45000 + 1000 }
     val commentCount = remember(item.videoId) { (item.videoId.hashCode().toLong() and 0x7FFF) % 900 + 12 }
 
@@ -150,17 +151,33 @@ private fun ReelsPage(
         onDispose { pm.release() }
     }
 
+    // Heart burst flash on double-tap (like YouTube Shorts)
+    LaunchedEffect(likeBurst) {
+        if (likeBurst) {
+            kotlinx.coroutines.delay(600)
+            likeBurst = false
+        }
+    }
+
     Box(
         Modifier
             .fillMaxSize()
             .background(Color.Black)
-            .clickable(
-                interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
-                indication = null
-            ) {
-                if (streamInfo != null) {
-                    if (isPlaying) { pm.pause(); isPlaying = false } else { pm.resume(); isPlaying = true }
-                }
+            .pointerInput(Unit) {
+                detectTapGestures(
+                    onTap = {
+                        if (streamInfo != null) {
+                            if (isPlaying) { pm.pause(); isPlaying = false } else { pm.resume(); isPlaying = true }
+                        }
+                    },
+                    onDoubleTap = {
+                        // YouTube Shorts: double-tap anywhere = like
+                        isLiked = true
+                        isDisliked = false
+                        likeBurst = true
+                    },
+                    onLongPress = { pm.pause(); isPlaying = false }
+                )
             }
     ) {
         // ---- video ----
@@ -201,6 +218,16 @@ private fun ReelsPage(
             )
         }
 
+        // ---- double-tap like heart burst ----
+        if (likeBurst) {
+            Icon(
+                Icons.Default.Favorite,
+                contentDescription = null,
+                tint = Color(0xFFFF0000),
+                modifier = Modifier.align(Alignment.Center).size(96.dp)
+            )
+        }
+
         // ---- top bar: back + mute ----
         Row(
             Modifier.align(Alignment.TopStart).fillMaxWidth().statusBarsPadding().padding(8.dp),
@@ -222,66 +249,59 @@ private fun ReelsPage(
             }
         }
 
-        // ---- right rail — Instagram Reels style (icons + counts, no labels) ----
+        // ---- right rail — YouTube Shorts style ----
         Column(
-            Modifier.align(Alignment.CenterEnd).padding(end = 10.dp).navigationBarsPadding().padding(bottom = 20.dp),
+            Modifier.align(Alignment.CenterEnd).padding(end = 8.dp).navigationBarsPadding().padding(bottom = 16.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            // Profile: gradient ring + follow
+            // Channel avatar + red Subscribe button (YouTube style, not "follow")
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Box(
                     Modifier
-                        .size(42.dp)
-                        .clip(CircleShape)
-                        .background(
-                            Brush.linearGradient(
-                                listOf(Color(0xFFF58529), Color(0xFFFF0000), Color(0xFF833AB4))
-                            )
-                        )
-                        .padding(2.dp)
-                        .clip(CircleShape)
-                        .background(Color.Black)
-                        .padding(2.dp)
+                        .size(38.dp)
                         .clip(CircleShape)
                         .background(MaterialTheme.colorScheme.primary),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(item.channelName.firstOrNull()?.uppercase() ?: "T", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp)
                 }
-                Spacer(Modifier.height(4.dp))
-                // Follow button (red +, becomes check when following)
+                Spacer(Modifier.height(5.dp))
+                // Red circle Subscribe button → turns to grey check when subscribed
                 Box(
                     Modifier
-                        .size(20.dp)
+                        .size(22.dp)
                         .clip(CircleShape)
-                        .background(if (isFollowing) Color.Transparent else Color(0xFFFF0000))
-                        .border(1.dp, if (isFollowing) Color.White.copy(alpha = 0.8f) else Color.Transparent, CircleShape)
-                        .clickable { isFollowing = !isFollowing },
+                        .background(if (isSubscribed) MaterialTheme.colorScheme.surfaceVariant else Color(0xFFFF0000))
+                        .clickable { isSubscribed = !isSubscribed },
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
-                        if (isFollowing) Icons.Default.Check else Icons.Default.Add,
-                        contentDescription = "Follow",
+                        if (isSubscribed) Icons.Default.Check else Icons.Default.Add,
+                        contentDescription = "Subscribe",
                         tint = Color.White,
-                        modifier = Modifier.size(14.dp)
+                        modifier = Modifier.size(15.dp)
                     )
                 }
             }
 
-            ReelIcon(icon = if (isLiked) Icons.Default.Favorite else Icons.Default.FavoriteBorder, count = formatCount(if (isLiked) likeCount + 1 else likeCount), tint = if (isLiked) Color(0xFFFF0000) else Color.White) {
+            ShortAction(icon = if (isLiked) Icons.Default.ThumbUp else Icons.Outlined.ThumbUp, count = formatCount(if (isLiked) likeCount + 1 else likeCount), tint = if (isLiked) Color(0xFFFF0000) else Color.White) {
                 isLiked = !isLiked
                 if (isLiked) isDisliked = false
             }
-            ReelIcon(icon = Icons.Default.ChatBubbleOutline, count = formatCount(commentCount), tint = Color.White) { onShare(item) }
-            ReelIcon(icon = Icons.Default.Share, count = "Share", tint = Color.White) { onShare(item) }
-            ReelIcon(icon = Icons.Default.MoreVert, count = "", tint = Color.White) { onShare(item) }
+            ShortAction(icon = if (isDisliked) Icons.Default.ThumbDown else Icons.Outlined.ThumbDown, count = "Dislike", tint = if (isDisliked) Color(0xFFFF0000) else Color.White) {
+                isDisliked = !isDisliked
+                if (isDisliked) isLiked = false
+            }
+            ShortAction(icon = Icons.Default.ChatBubbleOutline, count = formatCount(commentCount), tint = Color.White) { onShare(item) }
+            ShortAction(icon = Icons.Default.Share, count = "Share", tint = Color.White) { onShare(item) }
+            ShortAction(icon = Icons.Default.MoreVert, count = "", tint = Color.White) { onShare(item) }
         }
 
-        // ---- bottom: username + caption + audio (Reels style) ----
+        // ---- bottom: channel name + title + original sound (YouTube style) ----
         Column(
-            Modifier.align(Alignment.BottomStart).fillMaxWidth().navigationBarsPadding().padding(start = 14.dp, end = 76.dp, bottom = 18.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+            Modifier.align(Alignment.BottomStart).fillMaxWidth().navigationBarsPadding().padding(start = 12.dp, end = 60.dp, bottom = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             Text(
                 item.channelName,
@@ -298,28 +318,19 @@ private fun ReelsPage(
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis
             )
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(
-                    Icons.Default.MusicNote,
-                    contentDescription = null,
-                    tint = Color.White,
-                    modifier = Modifier.size(15.dp)
-                )
-                Spacer(Modifier.width(6.dp))
-                Text(
-                    "original sound · ${item.channelName}",
-                    color = Color.White,
-                    fontSize = 13.sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
+            Surface(color = Color.White.copy(alpha = 0.12f), shape = RoundedCornerShape(20.dp)) {
+                Row(Modifier.padding(horizontal = 10.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Default.MusicNote, contentDescription = null, tint = Color.White, modifier = Modifier.size(14.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("original sound", color = Color.White, fontSize = 12.sp)
+                }
             }
         }
     }
 }
 
 @Composable
-private fun ReelIcon(
+private fun ShortAction(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     count: String,
     tint: Color,
