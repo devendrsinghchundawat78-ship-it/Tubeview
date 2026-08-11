@@ -3,6 +3,7 @@ package com.tubeview.ui.screens
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Search
@@ -23,6 +24,20 @@ fun SearchScreen(
 ) {
     val query by viewModel.query.collectAsState()
     val uiState by viewModel.uiState.collectAsState()
+    val listState = rememberLazyListState()
+
+    // Infinite scroll: when the user scrolls near the bottom and there is still a
+    // continuation token, load more results automatically.
+    val shouldLoadMore by remember {
+        derivedStateOf {
+            val lastVisible = listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: -1
+            val total = listState.layoutInfo.totalItemsCount
+            lastVisible >= total - 3 && uiState.continuation != null && !uiState.isLoading
+        }
+    }
+    LaunchedEffect(shouldLoadMore) {
+        if (shouldLoadMore) viewModel.loadMore()
+    }
 
     Scaffold(
         topBar = {
@@ -55,9 +70,17 @@ fun SearchScreen(
                 uiState.error != null && uiState.results.isEmpty() -> Column(modifier=Modifier.padding(16.dp)){ Text(uiState.error!!, color=Color.White); Button(onClick={viewModel.search()}){Text("Retry")} }
                 uiState.results.isEmpty() && query.isNotBlank() && !uiState.isLoading -> Box(modifier=Modifier.fillMaxSize(), contentAlignment=androidx.compose.ui.Alignment.Center){ Text("No results for \"$query\"", color=Color.Gray) }
                 uiState.results.isEmpty() -> Box(modifier=Modifier.fillMaxSize(), contentAlignment=androidx.compose.ui.Alignment.Center){ Text("Search for videos, e.g. \"minecraft\", \"iPhone review\"", color=Color.Gray, modifier=Modifier.padding(24.dp)) }
-                else -> LazyColumn(modifier=Modifier.fillMaxSize()){
-                    items(uiState.results){ video -> SearchVideoCard(item = video, onClick = { onVideoClick(video.videoId) }); Divider(color=Color(0xFF222222), thickness=0.5.dp) }
-                    item { if(uiState.isLoading) Box(modifier=Modifier.fillMaxWidth().padding(16.dp), contentAlignment=androidx.compose.ui.Alignment.Center){ CircularProgressIndicator() } }
+                else -> LazyColumn(state = listState, modifier=Modifier.fillMaxSize()){
+                    items(uiState.results){ video ->
+                        SearchVideoCard(item = video, onClick = { onVideoClick(video.videoId) })
+                        Divider(color=Color(0xFF222222), thickness=0.5.dp)
+                    }
+                    // Footer: loading spinner while fetching the next page
+                    item {
+                        if (uiState.isLoading) {
+                            Box(modifier=Modifier.fillMaxWidth().padding(16.dp), contentAlignment=androidx.compose.ui.Alignment.Center){ CircularProgressIndicator() }
+                        }
+                    }
                 }
             }
         }

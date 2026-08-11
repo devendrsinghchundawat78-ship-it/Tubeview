@@ -3,7 +3,6 @@ plugins {
     alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.kotlin.compose)
-    alias(libs.plugins.ksp)
 }
 
 android {
@@ -70,8 +69,6 @@ dependencies {
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.okhttp)
     implementation(libs.newpipe.extractor)
-    implementation(libs.room.runtime)
-    implementation(libs.room.ktx)
     implementation(libs.datastore.preferences)
     // PoToken (BotGuard WebView) support
     implementation(libs.rxjava3)
@@ -79,5 +76,4 @@ dependencies {
     implementation(libs.nanojson)
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.9.0")
     implementation("androidx.core:core-ktx:1.12.0")
-    ksp(libs.room.compiler)
 }

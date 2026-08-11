@@ -127,9 +127,10 @@ Preserves position. No permanent storage of URLs (LibraryStore stores only Video
 
 ## Remaining Limitations
 
-- No login/cookie/PoToken WebView — age-restricted/private/paid videos return `playabilityStatus != OK` → error UI (Echo's PoToken/SAPISID flow not fully ported; would need WebView + visitorData sync).
+- Age-restricted / private / paid videos (strict, login-required) may still return `playabilityStatus != OK` → error UI. PoToken (BotGuard WebView) is implemented and resolves most normal videos; handling login-only content would require a YouTube login cookie flow (heavy WebView sign-in), kept out of scope.
 - Related videos via `next` may be sparse.
-- Search continuation token parsing heuristic (Innertube structure varies).
-- No offline download/Cast.
+- Search continuation token parsing heuristic (Innertube structure varies). Infinite scroll is wired; if a next-page token parses empty, it stops cleanly.
+- No offline download/Cast (DownloadManager-based download exists for videos/audio).
 - Library continue-watching position tracking stores `lastPositionMs` but UI not yet writes position periodically (can add).
-- Build requires JDK 17+ and SDK 34 in this environment (sandbox has JDK 11 only).
+- Build requires JDK 17+ and SDK 35 (CI uses JDK 17; sandbox has JDK 11 only).
+- OTA: hosted via GitHub Releases (see `.github/workflows/release.yml` + `update.json`).
