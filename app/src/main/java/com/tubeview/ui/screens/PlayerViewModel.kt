@@ -51,14 +51,19 @@ class PlayerViewModel(
     private fun resolve() {
         viewModelScope.launch {
             _uiState.value = PlayerUiState(isLoading = true)
-            val res = refresher.refresh(videoId, force = true)
-            // fallback directly via repo if refresher fails (keeps same logic)
-            val final = if (res.isSuccess) res else repo.resolveStream(videoId)
-            final.onSuccess { stream ->
-                _uiState.value = PlayerUiState(isLoading = false, streamInfo = stream, selectedQuality = "Auto")
-                playerManager.play(stream, "Auto")
-            }.onFailure { e ->
-                _uiState.value = PlayerUiState(isLoading = false, error = e.message ?: "Failed to resolve stream")
+            try {
+                val res = refresher.refresh(videoId, force = true)
+                // fallback directly via repo if refresher fails (keeps same logic)
+                val final = if (res.isSuccess) res else repo.resolveStream(videoId)
+                final.onSuccess { stream ->
+                    _uiState.value = PlayerUiState(isLoading = false, streamInfo = stream, selectedQuality = "Auto")
+                    playerManager.play(stream, "Auto")
+                }.onFailure { e ->
+                    _uiState.value = PlayerUiState(isLoading = false, error = e.message ?: "Failed to resolve stream")
+                }
+            } catch (t: Throwable) {
+                // Absolute safety: never crash on stream resolution, show the error instead
+                _uiState.value = PlayerUiState(isLoading = false, error = "Unexpected error: ${t.message}")
             }
         }
     }

@@ -25,6 +25,7 @@ import com.tubeview.data.local.AccountStore
 import com.tubeview.data.local.AppTheme
 import com.tubeview.data.local.ThemeStore
 import com.tubeview.data.ota.UpdateManager
+import com.tubeview.util.CrashHandler
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -45,6 +46,9 @@ fun SettingsScreen(
 
     var checking by remember { mutableStateOf(false) }
     var updateMsg by remember { mutableStateOf<String?>(null) }
+
+    var crashLog by remember { mutableStateOf(CrashHandler.getCrashLog(context)) }
+    var showCrashDialog by remember { mutableStateOf(false) }
 
     val pkgInfo = try { context.packageManager.getPackageInfo(context.packageName, 0) } catch (_: Exception) { null }
     val versionName = pkgInfo?.versionName ?: "1.0"
@@ -109,6 +113,42 @@ fun SettingsScreen(
                         shape = RoundedCornerShape(20.dp)
                     ) {
                         Text(if (isLoggedIn) "Sign out" else "Sign in", fontSize = 12.sp)
+                    }
+                }
+            }
+
+            // Diagnostics / crash log
+            Text("Diagnostics", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+            Surface(color = Color(0xFF212121), shape = RoundedCornerShape(16.dp)) {
+                Column(Modifier.padding(12.dp)) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text("Crash Log", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                            Text(
+                                if (crashLog != null) "Last crash recorded — tap View to inspect" else "No crashes recorded ✓",
+                                color = if (crashLog != null) Color(0xFFFF6B6B) else Color.Gray,
+                                fontSize = 11.sp
+                            )
+                        }
+                        if (crashLog != null) {
+                            Button(
+                                onClick = { showCrashDialog = true },
+                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF303030), contentColor = Color.White),
+                                shape = RoundedCornerShape(16.dp),
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
+                            ) { Text("View", fontSize = 12.sp) }
+                            Spacer(Modifier.width(6.dp))
+                            TextButton(
+                                onClick = {
+                                    val send = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                                        type = "text/plain"
+                                        putExtra(android.content.Intent.EXTRA_SUBJECT, "TubeView crash log")
+                                        putExtra(android.content.Intent.EXTRA_TEXT, crashLog)
+                                    }
+                                    context.startActivity(android.content.Intent.createChooser(send, "Share crash log"))
+                                }
+                            ) { Text("Share", color = Color.White, fontSize = 12.sp) }
+                        }
                     }
                 }
             }
@@ -229,5 +269,26 @@ fun SettingsScreen(
 
             Spacer(Modifier.height(24.dp))
         }
+    }
+
+    if (showCrashDialog && crashLog != null) {
+        AlertDialog(
+            onDismissRequest = { showCrashDialog = false },
+            title = { Text("Crash Log", color = Color.White) },
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    Text(crashLog!!, color = Color.Gray, fontSize = 11.sp, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace)
+                }
+            },
+            confirmButton = { TextButton(onClick = { showCrashDialog = false }) { Text("Close", color = Color.White) } },
+            dismissButton = {
+                TextButton(onClick = {
+                    CrashHandler.clear(context)
+                    crashLog = null
+                    showCrashDialog = false
+                }) { Text("Clear", color = Color.Gray) }
+            },
+            containerColor = Color(0xFF212121)
+        )
     }
 }

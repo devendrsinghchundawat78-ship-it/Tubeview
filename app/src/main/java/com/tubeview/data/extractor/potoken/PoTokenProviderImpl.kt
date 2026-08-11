@@ -4,6 +4,7 @@ import android.content.pm.PackageManager
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
+import java.util.concurrent.TimeUnit
 import com.tubeview.App
 import com.tubeview.BuildConfig
 import org.schabi.newpipe.extractor.NewPipe
@@ -28,6 +29,11 @@ object PoTokenProviderImpl : PoTokenProvider {
     private var webPoTokenGenerator: PoTokenGenerator? = null
 
     override fun getWebClientPoToken(videoId: String): PoTokenResult? {
+        // Never block the main thread with WebView init (would deadlock/ANR).
+        // NewPipe calls this from our IO dispatcher, so this is just a safety net.
+        if (Looper.myLooper() == Looper.getMainLooper()) {
+            return null
+        }
         if (!webViewSupported || webViewBadImpl) {
             return null
         }
@@ -81,14 +87,19 @@ object PoTokenProviderImpl : PoTokenProvider {
                     // close the current webPoTokenGenerator on the main thread
                     webPoTokenGenerator?.let { Handler(Looper.getMainLooper()).post { it.close() } }
 
-                    // create a new webPoTokenGenerator
+                    // create a new webPoTokenGenerator (with timeout so a broken WebView
+                    // or network issue can never hang stream resolution forever)
                     webPoTokenGenerator = PoTokenWebView
-                        .newPoTokenGenerator(App.instance).blockingGet()
+                        .newPoTokenGenerator(App.instance)
+                        .timeout(25, TimeUnit.SECONDS)
+                        .blockingGet()
 
                     // The streaming poToken needs to be generated exactly once before generating
                     // any other (player) tokens.
                     webPoTokenStreamingPot = webPoTokenGenerator!!
-                        .generatePoToken(webPoTokenVisitorData!!).blockingGet()
+                        .generatePoToken(webPoTokenVisitorData!!)
+                        .timeout(15, TimeUnit.SECONDS)
+                        .blockingGet()
                 }
 
                 return@synchronized Quadruple(
@@ -103,7 +114,9 @@ object PoTokenProviderImpl : PoTokenProvider {
             // Not using synchronized here, since poTokenGenerator would be able to generate
             // multiple poTokens in parallel if needed. The only important thing is for exactly one
             // visitorData/streaming poToken to be generated before anything else.
-            poTokenGenerator.generatePoToken(videoId).blockingGet()
+            poTokenGenerator.generatePoToken(videoId)
+                .timeout(15, TimeUnit.SECONDS)
+                .blockingGet()
         } catch (throwable: Throwable) {
             if (hasBeenRecreated) {
                 // the poTokenGenerator has just been recreated (and possibly this is already the

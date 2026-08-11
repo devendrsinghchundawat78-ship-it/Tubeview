@@ -73,6 +73,11 @@ class PlayerManager(private val context: Context) {
     fun setErrorCallback(cb: (PlaybackException) -> Unit) { errorCallback = cb }
 
     fun play(stream: StreamInfo, quality: String = "Auto") {
+        // Safety: never try to build a media source with zero playable formats
+        if (stream.formats.isEmpty() && stream.hlsUrl == null && stream.dashUrl == null) {
+            _error.value = "No playable formats found for this video"
+            return
+        }
         currentStream = stream
         currentQuality = quality
         _error.value = null
@@ -91,6 +96,7 @@ class PlayerManager(private val context: Context) {
 
     fun switchQuality(quality: String) {
         val stream = currentStream ?: return
+        if (stream.formats.isEmpty() && stream.hlsUrl == null) return
         val pos = exoPlayer.currentPosition
         val wasPlaying = exoPlayer.isPlaying
         currentQuality = quality
@@ -141,11 +147,14 @@ class PlayerManager(private val context: Context) {
                 return MergingMediaSource(v, a)
             }
             // fallback first
-            val first = stream.formats.first()
+            val first = stream.formats.firstOrNull() ?: return HlsMediaSource.Factory(dataSourceFactory)
+                .createMediaSource(MediaItem.fromUri("https://www.youtube.com"))
             return if (first.isHls) HlsMediaSource.Factory(dataSourceFactory).createMediaSource(MediaItem.fromUri(first.url))
             else ProgressiveMediaSource.Factory(dataSourceFactory).createMediaSource(MediaItem.fromUri(first.url))
         } else {
-            val fmt = stream.formats.find { it.qualityLabel == quality } ?: stream.formats.first()
+            val fmt = stream.formats.find { it.qualityLabel == quality } ?: stream.formats.firstOrNull()
+                ?: return HlsMediaSource.Factory(dataSourceFactory)
+                    .createMediaSource(MediaItem.fromUri("https://www.youtube.com"))
             if (fmt.isHls) {
                 return HlsMediaSource.Factory(dataSourceFactory).createMediaSource(MediaItem.fromUri(fmt.url))
             }
