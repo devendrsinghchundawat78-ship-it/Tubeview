@@ -22,6 +22,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
+import com.tubeview.data.local.ShortsFeedCache
 import com.tubeview.data.repository.YouTubeRepository
 import com.tubeview.model.VideoItem
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -71,7 +72,10 @@ fun ShortsScreen(
 
     LaunchedEffect(Unit) {
         val res = repo.getShortsFeed()
-        res.onSuccess { videos -> state = ShortsUiState(videos = videos, isLoading = false) }
+        res.onSuccess { videos ->
+            ShortsFeedCache.videos = videos
+            state = ShortsUiState(videos = videos, isLoading = false)
+        }
             .onFailure { e -> state = ShortsUiState(isLoading = false, error = e.message ?: "Failed to load Shorts") }
     }
 

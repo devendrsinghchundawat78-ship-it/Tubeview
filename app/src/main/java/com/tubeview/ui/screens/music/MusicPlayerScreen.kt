@@ -34,14 +34,25 @@ fun MusicPlayerScreen(
 
     var sliderPos by remember { mutableStateOf(0f) }
     var isDragging by remember { mutableStateOf(false) }
+    var isLiked by remember { mutableStateOf(false) }
     LaunchedEffect(pos, dur) { if (!isDragging && dur > 0) sliderPos = pos.toFloat() / dur }
 
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).padding(16.dp)) {
-        // Top bar
+        // Top bar — YouTube Music style: down-chevron, "Now Playing", like + queue + more
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) { Icon(Icons.Default.KeyboardArrowDown, null, tint = Color.White) }
             Spacer(Modifier.weight(1f))
-            Icon(Icons.Default.MoreVert, null, tint = Color.White)
+            Text("Now Playing", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+            Spacer(Modifier.weight(1f))
+            IconButton(onClick = { isLiked = !isLiked }) {
+                Icon(
+                    if (isLiked) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
+                    contentDescription = "Like",
+                    tint = if (isLiked) MaterialTheme.colorScheme.primary else Color.White
+                )
+            }
+            IconButton(onClick = {}) { Icon(Icons.Default.QueueMusic, contentDescription = "Queue", tint = Color.White) }
+            IconButton(onClick = {}) { Icon(Icons.Default.MoreVert, contentDescription = "More", tint = Color.White) }
         }
         Spacer(Modifier.height(24.dp))
         // Artwork - YouTube Music style large square

@@ -48,11 +48,13 @@ fun PlayerScreen(
     var isSubscribed by remember { mutableStateOf(false) }
     var isLiked by remember { mutableStateOf(false) }
     var isDisliked by remember { mutableStateOf(false) }
+    var isSaved by remember { mutableStateOf(false) }
     var descExpanded by remember { mutableStateOf(false) }
     var showQualitySheet by remember { mutableStateOf(false) }
     var showDownloadSheet by remember { mutableStateOf(false) }
     var playbackSpeed by remember { mutableStateOf(1f) }
     val downloadManager = remember { com.tubeview.data.download.VideoDownloadManager(context) }
+    val store = remember { com.tubeview.data.local.LibraryStore(context) }
     val scope = rememberCoroutineScope()
 
     BackHandler(enabled = isFullscreen) {
@@ -312,9 +314,32 @@ fun PlayerScreen(
                 Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     ActionChip(icon = if (isLiked) Icons.Filled.ThumbUp else Icons.Outlined.ThumbUp, label = "12K", selected = isLiked, onClick = { isLiked = !isLiked; if (isLiked) isDisliked = false })
                     ActionChip(icon = if (isDisliked) Icons.Filled.ThumbDown else Icons.Outlined.ThumbDown, label = "", selected = isDisliked, onClick = { isDisliked = !isDisliked; if (isDisliked) isLiked = false })
-                    ActionChip(icon = Icons.Default.Share, label = "Share", onClick = {})
+                    ActionChip(icon = Icons.Default.Share, label = "Share", onClick = {
+                        try {
+                            val share = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                                type = "text/plain"
+                                putExtra(android.content.Intent.EXTRA_SUBJECT, uiState.streamInfo?.title ?: "Check this video")
+                                putExtra(android.content.Intent.EXTRA_TEXT, "https://youtube.com/watch?v=$videoId — ${uiState.streamInfo?.title ?: ""}")
+                            }
+                            context.startActivity(android.content.Intent.createChooser(share, "Share video"))
+                        } catch (_: Exception) {}
+                    })
                     ActionChip(icon = Icons.Default.Download, label = "Download", onClick = { if (uiState.streamInfo != null) showDownloadSheet = true })
-                    ActionChip(icon = Icons.Default.BookmarkBorder, label = "Save", onClick = {})
+                    ActionChip(icon = if (isSaved) Icons.Filled.Bookmark else Icons.Default.BookmarkBorder, label = if (isSaved) "Saved" else "Save", selected = isSaved, onClick = {
+                        val s = uiState.streamInfo ?: return@ActionChip
+                        isSaved = !isSaved
+                        scope.launch {
+                            try {
+                                val item = com.tubeview.model.VideoItem(
+                                    videoId = s.videoId,
+                                    title = s.title,
+                                    channelName = s.author,
+                                    thumbnailUrl = "https://img.youtube.com/vi/${s.videoId}/hqdefault.jpg"
+                                )
+                                store.toggleFavorite(item)
+                            } catch (_: Exception) {}
+                        }
+                    })
                     ActionChip(icon = Icons.Default.MoreHoriz, label = "", onClick = { showQualitySheet = true })
                 }
 

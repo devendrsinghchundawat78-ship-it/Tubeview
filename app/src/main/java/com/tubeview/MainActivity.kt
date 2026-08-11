@@ -183,7 +183,11 @@ class MainActivity : ComponentActivity() {
                             composable("music_home") {
                                 MusicHomeScreen(onSongClick = { id -> nav.navigate("music_player/$id") }, onSearchClick = { nav.navigate("search") })
                             }
-                            composable("shorts") { ShortsScreen(onVideoClick = { id -> nav.navigate("player/$id") }, onChromeVisibilityChange = { chromeVisible = it }) }
+                            composable("shorts") { ShortsScreen(onVideoClick = { id -> nav.navigate("shorts_player/$id") }, onChromeVisibilityChange = { chromeVisible = it }) }
+                            composable("shorts_player/{videoId}", arguments = listOf(navArgument("videoId") { type = NavType.StringType })) { bs ->
+                                val vid = bs.arguments?.getString("videoId") ?: return@composable
+                                ShortsPlayerScreen(videoId = vid, onBack = { nav.popBackStack() })
+                            }
                             composable("upload") { UploadScreen(onBack = { nav.popBackStack() }, onLoginClick = { nav.navigate("login") }) }
                             composable("explore") { ExploreScreen(onTopicClick = {}, onVideoClick = { id -> nav.navigate("player/$id") }) }
                             composable("search") { SearchScreen(onVideoClick = { id ->
