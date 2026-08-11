@@ -57,10 +57,6 @@ class MainActivity : ComponentActivity() {
                 val tabs = if (appMode == AppMode.VIDEO) videoTabs else musicTabs
                 var dragOffset by remember { mutableStateOf(0f) }
 
-                LaunchedEffect(Unit) {
-                    try { startForegroundService(android.content.Intent(this@MainActivity, com.tubeview.service.MusicService::class.java)) } catch (_: Exception) {}
-                }
-
                 Scaffold(
                     containerColor = Color(0xFF0F0F0F),
                     bottomBar = {

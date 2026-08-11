@@ -73,6 +73,10 @@ dependencies {
     implementation(libs.room.runtime)
     implementation(libs.room.ktx)
     implementation(libs.datastore.preferences)
+    // PoToken (BotGuard WebView) support
+    implementation(libs.rxjava3)
+    implementation(libs.rxandroid3)
+    implementation(libs.nanojson)
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.9.0")
     implementation("androidx.core:core-ktx:1.12.0")
     ksp(libs.room.compiler)

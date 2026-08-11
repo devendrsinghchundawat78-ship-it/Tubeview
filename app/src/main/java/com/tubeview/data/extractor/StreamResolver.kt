@@ -1,41 +1,29 @@
 package com.tubeview.data.extractor
 
 import com.tubeview.data.network.InnerTubeClient
+import com.tubeview.data.extractor.potoken.PoTokenProviderImpl
 import com.tubeview.model.StreamInfo
 import com.tubeview.model.VideoFormat
 import kotlinx.serialization.json.*
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.schabi.newpipe.extractor.NewPipe
-import org.schabi.newpipe.extractor.downloader.Downloader
-import org.schabi.newpipe.extractor.downloader.Request
-import org.schabi.newpipe.extractor.downloader.Response
 import org.schabi.newpipe.extractor.services.youtube.YoutubeJavaScriptPlayerManager
+import org.schabi.newpipe.extractor.services.youtube.extractors.YoutubeStreamExtractor
 import org.schabi.newpipe.extractor.stream.AudioStream
 import org.schabi.newpipe.extractor.stream.StreamInfo as NPStreamInfo
 import org.schabi.newpipe.extractor.stream.VideoStream
-import okhttp3.OkHttpClient
-import java.io.IOException
 
 object StreamResolver {
     private var initialized = false
     private fun ensureInit() {
         if (initialized) return
-        NewPipe.init(object : Downloader() {
-            private val client = OkHttpClient.Builder().build()
-            @Throws(IOException::class)
-            override fun execute(request: Request): Response {
-                val httpMethod = request.httpMethod()
-                val url = request.url()
-                val headers = request.headers()
-                val dataToSend = request.dataToSend()
-                val builder = okhttp3.Request.Builder().url(url).method(httpMethod, dataToSend?.let { okhttp3.RequestBody.create(null, it) })
-                headers.forEach { (k, v) -> v.forEach { builder.addHeader(k, it) } }
-                val resp = client.newCall(builder.build()).execute()
-                val body = resp.body?.string() ?: ""
-                return Response(resp.code, body, resp.headers.toMultimap(), body, resp.request.url.toString())
-            }
-        })
+        NewPipe.init(TubeViewDownloader)
+        // PoToken: YouTube requires proof-of-origin tokens since 2025. Without this,
+        // player/streaming requests are treated as a bot and streams fail to resolve.
+        try {
+            YoutubeStreamExtractor.setPoTokenProvider(PoTokenProviderImpl)
+        } catch (_: Throwable) {}
         initialized = true
     }
 

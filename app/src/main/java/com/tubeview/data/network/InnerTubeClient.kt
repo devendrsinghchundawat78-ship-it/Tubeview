@@ -6,6 +6,7 @@ import io.ktor.client.engine.okhttp.OkHttp
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.request.*
+import io.ktor.client.request.get
 import io.ktor.http.*
 import io.ktor.serialization.kotlinx.json.*
 import kotlinx.serialization.json.*
@@ -18,9 +19,9 @@ import kotlinx.serialization.Serializable
  */
 object InnerTubeClient {
     private const val API_BASE = "https://www.youtube.com/youtubei/v1/"
-    private const val WEB_CLIENT_VERSION = "2.20250222.00.00"
+    private const val WEB_CLIENT_VERSION = "2.20260120.01.00"
     private const val WEB_CLIENT_NAME = "1"
-    private const val ANDROID_CLIENT_VERSION = "20.10.38"
+    private const val ANDROID_CLIENT_VERSION = "21.03.36"
     private const val ANDROID_CLIENT_NAME = "3"
     private const val USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
 
@@ -77,11 +78,28 @@ object InnerTubeClient {
 
     suspend fun ensureVisitorData() {
         if (visitorData != null) return
-        try {
-            val body = contextMap("WEB", WEB_CLIENT_VERSION)
-            val res = post("visitor_id", body)
-            visitorData = res["responseContext"]?.jsonObject?.get("visitorData")?.jsonPrimitive?.contentOrNull
-        } catch (_: Exception) {}
+        // Since 2025 YouTube no longer serves the legacy visitor_id endpoint reliably.
+        // Fresh visitorData is extracted from the youtube.com homepage HTML instead.
+        visitorData = fetchVisitorDataFromHomePage() ?: fetchVisitorDataFromLegacyEndpoint()
+    }
+
+    private suspend fun fetchVisitorDataFromHomePage(): String? = try {
+        val resp = client.get("https://www.youtube.com/") {
+            header("User-Agent", USER_AGENT)
+            header("Accept-Language", "en-US,en;q=0.9")
+        }
+        val html = resp.body<String>()
+        Regex("\"visitorData\":\"([^\"]+)\"").find(html)?.groupValues?.get(1)
+    } catch (_: Exception) {
+        null
+    }
+
+    private suspend fun fetchVisitorDataFromLegacyEndpoint(): String? = try {
+        val body = contextMap("WEB", WEB_CLIENT_VERSION)
+        val res = post("visitor_id", body)
+        res["responseContext"]?.jsonObject?.get("visitorData")?.jsonPrimitive?.contentOrNull
+    } catch (_: Exception) {
+        null
     }
 
     suspend fun search(query: String, continuation: String? = null, params: String? = null): JsonObject {

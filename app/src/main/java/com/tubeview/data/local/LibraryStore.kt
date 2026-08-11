@@ -6,6 +6,7 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.tubeview.model.VideoItem
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -53,7 +54,10 @@ class LibraryStore(private val context: Context) {
 
     private fun decode(raw: String?): List<StoredVideo> = try { if (raw.isNullOrBlank()) emptyList() else json.decodeFromString(raw) } catch (_: Exception) { emptyList() }
 
-    suspend fun isFavorite(videoId: String): Boolean = decode(context.dataStore.data.map { it[FAVORITES_KEY] }.let { null }).any { it.videoId == videoId } // simplified check via flow not needed; caller uses flow
+    suspend fun isFavorite(videoId: String): Boolean =
+        context.dataStore.data.first()[FAVORITES_KEY]?.let { raw ->
+            decode(raw).any { it.videoId == videoId }
+        } ?: false
 
     suspend fun clearHistory() { context.dataStore.edit { it.remove(HISTORY_KEY) } }
     suspend fun clearFavorites() { context.dataStore.edit { it.remove(FAVORITES_KEY) } }

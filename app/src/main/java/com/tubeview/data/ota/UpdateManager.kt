@@ -21,9 +21,13 @@ data class UpdateInfo(
 )
 
 class UpdateManager(private val context: Context) {
-    // Change this URL to your own JSON hosting (GitHub releases, Firebase, etc.)
-    var updateJsonUrl: String = "https://raw.githubusercontent.com/EchoMusicApp/Echo-Music/main/update.json"
-    // For TubeView, host your own: e.g. https://yourdomain.com/tubeview_update.json
+    // TubeView's own update manifest. Host this file (e.g. via GitHub Releases / Pages):
+    //   https://raw.githubusercontent.com/devendrsinghchundawat78-ship-it/Tubeview/main/update.json
+    // Example content:
+    //   { "versionCode": 2, "versionName": "1.1", "apkUrl": "<direct .apk url>",
+    //     "changelog": "...", "forceUpdate": false }
+    var updateJsonUrl: String =
+        "https://raw.githubusercontent.com/devendrsinghchundawat78-ship-it/Tubeview/main/update.json"
 
     private val json = Json { ignoreUnknownKeys = true }
 

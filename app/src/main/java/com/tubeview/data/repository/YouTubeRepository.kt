@@ -5,46 +5,58 @@ import com.tubeview.data.network.InnerTubeClient
 import com.tubeview.data.network.YouTubeParser
 import com.tubeview.model.VideoCategory
 import com.tubeview.model.VideoItem
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 class YouTubeRepository {
 
-    suspend fun getHomeFeed(category: VideoCategory, pageToken: String? = null): Result<Pair<List<VideoItem>, String?>> = try {
-        val (items, cont) = when (category) {
-            VideoCategory.Trending -> {
-                val j = InnerTubeClient.getTrending()
-                YouTubeParser.parseBrowseVideos(j) to YouTubeParser.parseContinuation(j)
-            }
-            VideoCategory.All -> {
-                val j = InnerTubeClient.getExplore()
-                val explore = YouTubeParser.parseBrowseVideos(j)
-                if (explore.isNotEmpty()) explore to YouTubeParser.parseContinuation(j)
-                else {
-                    val s = InnerTubeClient.search("trending videos")
+    suspend fun getHomeFeed(category: VideoCategory, pageToken: String? = null): Result<Pair<List<VideoItem>, String?>> = withContext(Dispatchers.IO) {
+        try {
+            val (items, cont) = when (category) {
+                VideoCategory.Trending -> {
+                    val j = InnerTubeClient.getTrending()
+                    YouTubeParser.parseBrowseVideos(j) to YouTubeParser.parseContinuation(j)
+                }
+                VideoCategory.All -> {
+                    val j = InnerTubeClient.getExplore()
+                    val explore = YouTubeParser.parseBrowseVideos(j)
+                    if (explore.isNotEmpty()) explore to YouTubeParser.parseContinuation(j)
+                    else {
+                        val s = InnerTubeClient.search("trending videos")
+                        YouTubeParser.parseSearchVideos(s) to YouTubeParser.parseContinuation(s)
+                    }
+                }
+                else -> {
+                    val s = InnerTubeClient.search(category.query)
                     YouTubeParser.parseSearchVideos(s) to YouTubeParser.parseContinuation(s)
                 }
             }
-            else -> {
-                val s = InnerTubeClient.search(category.query)
-                YouTubeParser.parseSearchVideos(s) to YouTubeParser.parseContinuation(s)
-            }
-        }
-        Result.success(items.filter { it.thumbnailUrl.isNotBlank() } to cont)
-    } catch (e: Exception) { Result.failure(e) }
+            Result.success(items.filter { it.thumbnailUrl.isNotBlank() } to cont)
+        } catch (e: Exception) { Result.failure(e) }
+    }
 
-    suspend fun search(query: String, continuation: String? = null): Result<Pair<List<VideoItem>, String?>> = try {
-        val j = InnerTubeClient.search(query)
-        Result.success(YouTubeParser.parseSearchVideos(j).filter { it.thumbnailUrl.isNotBlank() } to YouTubeParser.parseContinuation(j))
-    } catch (e: Exception) { Result.failure(e) }
+    suspend fun search(query: String, continuation: String? = null): Result<Pair<List<VideoItem>, String?>> = withContext(Dispatchers.IO) {
+        try {
+            val j = InnerTubeClient.search(query)
+            Result.success(YouTubeParser.parseSearchVideos(j).filter { it.thumbnailUrl.isNotBlank() } to YouTubeParser.parseContinuation(j))
+        } catch (e: Exception) { Result.failure(e) }
+    }
 
-    suspend fun searchMore(query: String, token: String): Result<Pair<List<VideoItem>, String?>> = try {
-        val j = InnerTubeClient.search(query, continuation = token)
-        Result.success(YouTubeParser.parseSearchVideos(j) to YouTubeParser.parseContinuation(j))
-    } catch (e: Exception) { Result.failure(e) }
+    suspend fun searchMore(query: String, token: String): Result<Pair<List<VideoItem>, String?>> = withContext(Dispatchers.IO) {
+        try {
+            val j = InnerTubeClient.search(query, continuation = token)
+            Result.success(YouTubeParser.parseSearchVideos(j) to YouTubeParser.parseContinuation(j))
+        } catch (e: Exception) { Result.failure(e) }
+    }
 
-    suspend fun related(videoId: String): Result<List<VideoItem>> = try {
-        val j = InnerTubeClient.next(videoId)
-        Result.success(YouTubeParser.parseBrowseVideos(j))
-    } catch (e: Exception) { Result.failure(e) }
+    suspend fun related(videoId: String): Result<List<VideoItem>> = withContext(Dispatchers.IO) {
+        try {
+            val j = InnerTubeClient.next(videoId)
+            Result.success(YouTubeParser.parseBrowseVideos(j))
+        } catch (e: Exception) { Result.failure(e) }
+    }
 
-    suspend fun resolveStream(videoId: String) = StreamResolver.resolve(videoId)
+    suspend fun resolveStream(videoId: String) = withContext(Dispatchers.IO) {
+        StreamResolver.resolve(videoId)
+    }
 }
