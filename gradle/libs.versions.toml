@@ -15,7 +15,7 @@ okhttp = "4.12.0"
 newpipe = "v0.26.4"
 rxjava3 = "3.1.10"
 rxandroid3 = "3.0.2"
-nanojson = "1.9"
+nanojson = "1.10"
 datastore = "1.1.1"
 serializationPlugin = "2.0.21"
 
@@ -42,7 +42,7 @@ newpipe-extractor = { module = "com.github.TeamNewPipe:NewPipeExtractor", versio
 datastore-preferences = { module = "androidx.datastore:datastore-preferences", version.ref = "datastore" }
 rxjava3 = { module = "io.reactivex.rxjava3:rxjava", version.ref = "rxjava3" }
 rxandroid3 = { module = "io.reactivex.rxjava3:rxandroid", version.ref = "rxandroid3" }
-nanojson = { module = "com.grack.nanojson:nanojson", version.ref = "nanojson" }
+nanojson = { module = "com.grack:nanojson", version.ref = "nanojson" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }

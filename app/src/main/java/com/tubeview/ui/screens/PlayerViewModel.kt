@@ -2,6 +2,7 @@ package com.tubeview.ui.screens
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.viewModelScope
 import androidx.media3.common.PlaybackException
 import com.tubeview.data.extractor.StreamRefresher
 import com.tubeview.data.repository.YouTubeRepository

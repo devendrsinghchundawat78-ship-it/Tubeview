@@ -8,3 +8,6 @@ local.properties
 home_preview.png
 *.ap_
 *.aab
+
+# signing keystore (never commit)
+signing/
